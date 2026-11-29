@@ -49,6 +49,8 @@ html, body {
 .btn-big { font-size: 22px; padding: 10px 28px; }
 
 /* タイトル */
+.reina-note { position: fixed; z-index: 12; cursor: pointer; animation: reina-in 0.3s ease-out; }
+@keyframes reina-in { from { opacity: 0; margin-bottom: -12px; } }
 .tut { position: fixed; inset: 0; z-index: 9; pointer-events: none; }
 .tut-dim { position: absolute; inset: 0; width: 100%; height: 100%; }
 .tut-ring { fill: none; stroke: #ffd34d; stroke-width: 4; animation: tut-ring 1.2s ease-in-out infinite; }

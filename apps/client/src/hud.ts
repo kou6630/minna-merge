@@ -1,5 +1,5 @@
 // 画面の上に重ねる DOM の表示（レベル・エネルギー・コイン・情報欄・お知らせ・レベルアップ）
-import { MAX_LEVEL, LEVEL_GRANTS, canTrashGenPart,
+import { STORY_ASSET_V, MAX_LEVEL, LEVEL_GRANTS, canTrashGenPart,
   CHAIN_BY_KEY, ENERGY_MAX, GEM_ENERGY_AMOUNT, gemEnergyCost, GEN_WORK_TIER, GIFTS, genRefillCost, OWNER_OF_CHAIN, chainOfKind, itemName, isGeneratorKind, isGiftKind, kindOf, maxCharges, maxTierOfKind,
   nextEnergyMs, scrapCoins, syncCharges, syncEnergy, tierOfKind, UNDO_SELL_MS, xpToNext,
 } from '@minna/shared';
@@ -111,6 +111,27 @@ export class Hud {
   openGemShop() {
     $('gemShop').hidden = false;
     this.renderGemShop();
+  }
+
+  /** レイナのお知らせ（吹き出し）。数秒で消える。タップでも消える */
+  reina(text: string, ms = 7000) {
+    document.querySelector('.reina-note')?.remove();
+    const el = document.createElement('div');
+    el.className = 'tut-bubble reina-note';
+    const face = document.createElement('img');
+    face.src = `assets/story/reina_smile.png?v=${STORY_ASSET_V}`;
+    face.alt = 'レイナ';
+    const body = document.createElement('div');
+    body.className = 'tut-body';
+    const who = document.createElement('b');
+    who.textContent = 'レイナ';
+    const p = document.createElement('p');
+    p.textContent = text;
+    body.append(who, p);
+    el.append(face, body);
+    el.onclick = () => el.remove();
+    document.body.appendChild(el);
+    window.setTimeout(() => el.remove(), ms);
   }
 
   closeGemShop() {

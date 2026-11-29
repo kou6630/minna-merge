@@ -66,6 +66,8 @@ export type Player = {
   day?: string;
   freeEnergyUsed?: boolean;
   gemEnergyBuys?: number;
+  /** もらったお知らせのプレゼント（アップデート記念など）の名前。同じものは1回だけ */
+  grants?: string[];
   /** 商店街復興ストーリーの進行 */
   story: StoryProgress;
   /** 注文（ウェーブ式: 全部納品すると、次の組がまとめて来る） */
@@ -390,6 +392,11 @@ function earlyBread(n: number): number[] {
 }
 
 /** そのレベルまでにもらえる発生器 */
+/** アップデート記念のプレゼント。入ったときに1人1回もらえる（画面ではレイナがお知らせする） */
+export const UPDATE_GIFTS: { id: string; gems: number; text: string }[] = [
+  { id: 'update-2026-11-30', gems: 50, text: 'アップデートのお礼に、ジェムを50プレゼント！ スタミナ回復や発生器の満タンに使ってね' },
+];
+
 /** 日が変わっていたら（日本時間の夜0時）、日ごとの記録を戻す */
 function rollDay(p: Player, now: number) {
   const d = jstDay(now);
@@ -918,6 +925,12 @@ export function addPlayer(world: World, id: string, name: string, now: number, r
     const untouched = q.orders.every((o) => o.needs.every((n) => n.have === 0));
     if (stuck && untouched) q.orders = [];
   }
+  // アップデート記念のプレゼント（1人1回）
+  for (const g of UPDATE_GIFTS) {
+    if ((p.grants ?? []).includes(g.id)) continue;
+    p.gems += g.gems;
+    p.grants = [...(p.grants ?? []), g.id];
+  }
   topUpOrders(p, rng, world);
   // はじめての人の最初の注文は「パン生地1個」（チュートリアルで、パン窯を2回押して合体すれば渡せる）
   const first = fresh ? p.orders[0] : undefined;
@@ -1030,6 +1043,29 @@ function topUpOrders(p: Player, rng: Rng, world?: World) {
     for (const nd of o.needs) avoid.add(nd.kind);
     p.orders.push(o);
   }
+  if (world) ensureShutterOrder(world, p, rng, extra);
+}
+
+/**
+ * 今シャッターに出ている品（順番待ちでない、まだ足りないもの）を、この組の注文に必ず1つ入れる。
+ * 自分の発生器で作れる系統のものだけ（作れない物は頼まない）
+ */
+function ensureShutterOrder(world: World, p: Player, rng: Rng, produced: string[]) {
+  const chains = new Set(orderChains(p, produced));
+  const waiting = waitingShutters(world.worldOrders);
+  const active = world.worldOrders
+    .filter((o) => !waiting.has(o.id))
+    .flatMap((o) => o.needs.filter((n) => n.have < n.count).map((n) => n.kind))
+    .filter((k) => chains.has(chainOfKind(k).key));
+  if (!active.length || !p.orders.length) return;
+  if (p.orders.some((o) => o.needs.some((n) => active.includes(n.kind)))) return;
+  const kind = active[Math.floor(rng() * active.length)]!;
+  // 最後の人の注文の1つ目を入れかえる（最初の人は、はじめての人の「パン生地」に使うので）
+  const o = p.orders[p.orders.length - 1]!;
+  o.needs[0] = { kind, count: 1, have: 0 };
+  o.needs = o.needs.filter((n, i) => i === 0 || n.kind !== kind);
+  o.coins = o.needs.reduce((s, n) => s + orderCoins(n.kind, n.count), 0);
+  o.xp = o.needs.reduce((s, n) => s + n.count * tierOfKind(n.kind) * 2, 0);
 }
 
 /** 報酬のアイテムを受け取り枠に入れる（盤面にはまだ置かない） */

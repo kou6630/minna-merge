@@ -167,3 +167,13 @@ test('遊べる範囲は左下の 10×10 区画（シャッター99枚）。外�
   for (let i = 0; i < 400; i++) if (!blockInPlay(i)) all[i] = 0;
   assert.deepEqual(frontierBlocks(all, new Set()), []);
 });
+
+test('今シャッターに出ている品は、注文の組の中に必ず1つ入る', () => {
+  for (const seed of [1, 2, 3, 4, 5]) {
+    const w = createWorld(mulberry32(seed));
+    addPlayer(w, 'z', 'Z', T0, mulberry32(seed + 1));
+    const p = w.players.get('z')!;
+    const kinds = new Set(w.worldOrders.flatMap((o) => o.needs.map((n) => n.kind)));
+    assert.ok(p.orders.some((o) => o.needs.some((n) => kinds.has(n.kind))), `seed ${seed}`);
+  }
+});

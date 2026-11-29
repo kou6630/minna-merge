@@ -1,7 +1,7 @@
 import './style.css';
 import './award.css';
 import { Application, CullerPlugin, extensions } from 'pixi.js';
-import { GIFTS, GLOW_ENERGY, H, OWNERS, W, findEmptyNear, isOpenCell, itemName } from '@minna/shared';
+import { UPDATE_GIFTS, GIFTS, GLOW_ENERGY, H, OWNERS, W, findEmptyNear, isOpenCell, itemName } from '@minna/shared';
 import type { GameEvent } from '@minna/shared';
 import { Board, CELL, playerColor } from './board.ts';
 import { preloadStoryAssets } from './story-iso.ts';
@@ -19,6 +19,22 @@ import { Title, savedName } from './title.ts';
 extensions.add(CullerPlugin);
 
 const $ = (id: string) => document.getElementById(id)!;
+
+/** お知らせを見たか（ブラウザに覚える） */
+function noticeSeen(pid: string, id: string): boolean {
+  try {
+    return localStorage.getItem(`minna-merge:notice:${pid}:${id}`) === '1';
+  } catch {
+    return true;
+  }
+}
+function markNotice(pid: string, id: string) {
+  try {
+    localStorage.setItem(`minna-merge:notice:${pid}:${id}`, '1');
+  } catch {
+    /* 保存できない環境 */
+  }
+}
 
 async function boot(conn: Conn, opts?: { previewMode?: boolean }) {
   const app = new Application();
@@ -234,7 +250,7 @@ async function boot(conn: Conn, opts?: { previewMode?: boolean }) {
       let delivery: Extract<GameEvent, { t: 'order' }> | undefined;
       for (const e of events) {
         if (e.t === 'levelup') hud.queueAward(e);
-        if (e.t === 'dailyEnergy' && e.player === conn.me) hud.toast(`今日の1回だけ！ スタミナ +${e.energy} のプレゼント（夜0時にまたもらえる）`);
+        if (e.t === 'dailyEnergy' && e.player === conn.me) hud.reina(`スタミナが0になっちゃったね。今日だけ特別に、スタミナを${e.energy}プレゼント！ 夜0時になったら、またもらえるよ`, 9000);
         if (e.t === 'order' && e.player === conn.me) tutorial?.orderDone();
         if (e.t === 'sold') hud.showUndo(e.kind, e.coins);
         if (e.t === 'unsold') {
@@ -354,6 +370,15 @@ async function boot(conn: Conn, opts?: { previewMode?: boolean }) {
   story.render(conn.player);
   if (opts?.previewMode) story.open();
   // はじめての人には、最初の注文を終えるまでチュートリアルを出す
+  // アップデート記念のプレゼントを、レイナがお知らせ（そのブラウザで1回。チュートリアルやストーリーが出ていないときに）
+  const noticeTimer = window.setInterval(() => {
+    const p = conn.player;
+    if (!p || document.querySelector('.tut') || document.getElementById('storyView')?.hidden === false) return;
+    const g = UPDATE_GIFTS.find((x) => (p.grants ?? []).includes(x.id) && !noticeSeen(p.id, x.id));
+    if (!g) return clearInterval(noticeTimer);
+    markNotice(p.id, g.id);
+    hud.reina(g.text, 9000);
+  }, 1500);
   if (!opts?.previewMode) tutorial = new Tutorial(board, () => ({ world: conn.world, player: conn.player, now: conn.now() }));
   setInterval(() => {
     hud.update(conn.player);

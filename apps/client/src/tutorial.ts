@@ -41,9 +41,17 @@ export class Tutorial {
     private board: Board,
     private state: () => State,
   ) {
-    const p = state().player;
-    // そのブラウザで、まだ見ていない人
-    if (!p || isDone(p.id)) return;
+    // 自分のプレイヤーの情報が届くまで待ってから始める（サーバーにつないだ直後は、まだないことがある）
+    const wait = window.setInterval(() => {
+      const p = this.state().player;
+      if (!p) return;
+      clearInterval(wait);
+      // そのブラウザで、まだ見ていない人
+      if (!isDone(p.id)) this.start();
+    }, 300);
+  }
+
+  private start() {
     this.root.className = 'tut';
     this.svg.setAttribute('class', 'tut-dim');
     this.hand.className = 'tut-hand';

@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { CHAPTERS, addPlayer, halfEnergy, kindOf, apply, createWorld, mulberry32, xpToNext } from '../src/index.ts';
+import { UPDATE_GIFTS, CHAPTERS, addPlayer, halfEnergy, kindOf, apply, createWorld, mulberry32, xpToNext } from '../src/index.ts';
+
+/** 入ったときにもらえるアップデート記念のジェム */
+const START_GIFT_GEMS = UPDATE_GIFTS.reduce((s, g) => s + g.gems, 0);
 
 test('チャプター1のタスクを順にコインで進め、3択の着せ替えとクリア報酬（経験値・スタミナ・ダイヤ）がもらえる', () => {
   const rng = mulberry32(42);
@@ -35,7 +38,7 @@ test('チャプター1のタスクを順にコインで進め、3択の着せ替
   // おまけに、もらった発生器（Lv1 ならパン窯）の 2 段目の部品が盤面に置かれる
   assert.equal(clearEvent.part, kindOf('oven', 2));
   assert.ok(p.inbox.includes(kindOf('oven', 2)));
-  assert.equal(p.gems, ch1.reward.gems);
+  assert.equal(p.gems, START_GIFT_GEMS + ch1.reward.gems);
   assert.ok(p.energy >= 100 + ch1.reward.energy || p.level > 1);
   assert.equal(p.story.claimed.includes(1), true);
 
@@ -66,7 +69,7 @@ test('チャプター1のタスクを順にコインで進め、3択の着せ替
   const restyleBench = apply(w, 'p1', { t: 'storyStyle', taskId: 'ch2_street_decor', choice: 2 }, 1000, rng);
   assert.equal(restyleBench.ok, true);
   assert.equal(p.story.choices['ch2_street_decor'], 2);
-  assert.equal(p.gems, CHAPTERS.reduce((s, c) => s + c.reward.gems, 0));
+  assert.equal(p.gems, START_GIFT_GEMS + CHAPTERS.reduce((s, c) => s + c.reward.gems, 0));
 });
 
 test('50% のプレゼント: 半分おわった時に1回だけ、スタミナ（中）と部品レベル1。経験値とジェムはなし', () => {
