@@ -18,6 +18,8 @@ export type OrdersHandlers = {
   /** 倉庫から盤面に出す（x, y は画面の位置。そのマスに出す） */
   unstoreAt(slot: number, x: number, y: number): void;
   give(slot: number, order: number): void;
+  /** 注文の品をクリック: 図鑑を開く（作り方を見る） */
+  book(kind: number): void;
   sell(slot: number): void;
   expand(): void;
   /** 完了ボタン: 盤面のアイテム（need ごとの id）をまとめて納品する */
@@ -229,6 +231,10 @@ export class OrdersUi {
         im.alt = itemName(n.kind);
         im.draggable = false;
         s.append(im);
+        s.onclick = (e) => {
+          e.stopPropagation();
+          this.h.book(n.kind);
+        };
         if (n.count > 1) {
           const b = document.createElement('b');
           b.textContent = `${n.have}/${n.count}`;

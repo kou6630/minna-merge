@@ -1,5 +1,5 @@
 // 画面の上に重ねる DOM の表示（レベル・エネルギー・コイン・情報欄・お知らせ・レベルアップ）
-import { canTrashGenPart,
+import { MAX_LEVEL, LEVEL_GRANTS, canTrashGenPart,
   CHAIN_BY_KEY, ENERGY_MAX, GEM_ENERGY_AMOUNT, GEM_ENERGY_COST, GEN_WORK_TIER, GIFTS, genRefillCost, OWNER_OF_CHAIN, chainOfKind, itemName, isGeneratorKind, isGiftKind, kindOf, maxCharges, maxTierOfKind,
   nextEnergyMs, scrapCoins, syncCharges, syncEnergy, tierOfKind, UNDO_SELL_MS, xpToNext,
 } from '@minna/shared';
@@ -94,6 +94,7 @@ export class Hud {
     syncEnergy(p, now);
     $('lv').textContent = String(p.level);
     $('xpfill').style.width = `${Math.min(100, (p.xp / xpToNext(p.level)) * 100)}%`;
+    $('xpTip').textContent = p.level >= MAX_LEVEL ? '最高レベル' : `経験値 ${p.xp} / ${xpToNext(p.level)}（あと ${Math.max(0, xpToNext(p.level) - p.xp)}）`;
     $('energy').textContent = String(p.energy);
     const next = nextEnergyMs(p, now);
     $('energyNext').textContent = p.energy < ENERGY_MAX ? `+1まで ${fmtTime(next)}` : '';
@@ -310,6 +311,18 @@ export class Hud {
     }
     $('bookTitle').textContent = chain.name;
     $('bookCount').textContent = `${found} / ${max}`;
+    // どの発生器から出るか（作り方）
+    const from: string[] = [];
+    for (const [key, lv] of Object.entries(LEVEL_GRANTS).flatMap(([l, keys]) => keys.map((k) => [k, Number(l)] as const))) {
+      const g = CHAIN_BY_KEY.get(key);
+      for (const r of g?.gen?.produces ?? []) {
+        if (r.chain !== chain.key) continue;
+        from.push(`「${g!.name}」から出る（Lv${lv}でもらえる${r.minTier ? `。発生器をLv${r.minTier}に育てると出る` : ''}）`);
+      }
+    }
+    const fromEl = $('bookFrom');
+    fromEl.hidden = !from.length;
+    fromEl.textContent = from.length ? `作り方: ${from.join(' / ')}。同じものを2つ重ねると、次のレベルになる` : '';
     $('bookModal').hidden = false;
   }
 

@@ -101,6 +101,9 @@ async function boot(conn: Conn, opts?: { previewMode?: boolean }) {
       if (cell < 0) return hud.toast('近くに空きマスがありません');
       conn.send({ t: 'unstore', slot, cell });
     },
+    book(kind) {
+      hud.openBook(kind);
+    },
     give(slot, order) {
       conn.send({ t: 'deliver', order, slot });
     },
@@ -369,7 +372,7 @@ async function boot(conn: Conn, opts?: { previewMode?: boolean }) {
     });
   }
   // 確認用
-  Object.assign(window, { __game: { app, board, conn, hud, story } });
+  Object.assign(window, { __game: { app, board, conn, hud, story, input } });
 }
 
 // 2回押しても、ゲームは1回だけ始める

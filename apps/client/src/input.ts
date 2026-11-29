@@ -1,5 +1,5 @@
 // 指・マウスの操作: タップ / ドラッグでアイテム移動 / 何もない所をドラッグで移動 / ピンチ・ホイールで拡大縮小
-import { GIFTS, isGiftKind, isOpenCell, maxTierOfKind, tierOfKind } from '@minna/shared';
+import { GEN_WORK_TIER, GIFTS, isGeneratorKind, isGiftKind, isOpenCell, maxTierOfKind, tierOfKind } from '@minna/shared';
 import { CELL } from './board.ts';
 import type { Board } from './board.ts';
 import type { Hud } from './hud.ts';
@@ -27,6 +27,10 @@ export class Input {
   private edgeV = { x: 0, y: 0 };
   private edgePt = { x: 0, y: 0 };
   private edgeRaf = 0;
+  /** 発生器の長押し: 少し押したままにすると、続けて出す */
+  private holdTimer = 0;
+  private holdRepeat = 0;
+  private repeating = false;
 
   constructor(
     private el: HTMLElement,
@@ -56,11 +60,44 @@ export class Input {
       const cell = this.board.cellAtScreen(e.offsetX, e.offsetY);
       this.start = { x: e.offsetX, y: e.offsetY, cell, item: cell >= 0 ? this.server.world.cells[cell]! : 0 };
       this.mode = 'pending';
+      this.stopHold();
+      const it = this.start.item ? this.server.world.items.get(this.start.item) : undefined;
+      // 自分の動く発生器を長押しすると、続けて出す
+      if (it && it.owner === this.server.me && isGeneratorKind(it.kind) && tierOfKind(it.kind) >= GEN_WORK_TIER && !it.boxed && !it.dusty) {
+        const id = it.id;
+        this.holdTimer = window.setTimeout(() => this.startHold(id), 450);
+      }
     } else if (this.pointers.size === 2) {
       if (this.mode === 'drag') this.cancelDrag();
       this.mode = 'pinch';
       this.pinch = this.measure();
     }
+  }
+
+  private startHold(id: number) {
+    this.holdTimer = 0;
+    if (this.mode !== 'pending' || this.pointers.size !== 1) return;
+    this.repeating = true;
+    const it = this.server.world.items.get(id);
+    if (it) this.selectItem(it);
+    const tap = () => {
+      if (this.mode !== 'pending' || this.pointers.size !== 1) return this.stopHold();
+      const w = this.server.world;
+      if (!w.items.has(id)) return this.stopHold();
+      if (this.server.send({ t: 'tap', gen: id })) {
+        this.board.bounce(id);
+        this.hud.showInfo(w.items.get(id) ?? null);
+      }
+    };
+    tap();
+    this.holdRepeat = window.setInterval(tap, 220);
+  }
+
+  private stopHold() {
+    clearTimeout(this.holdTimer);
+    clearInterval(this.holdRepeat);
+    this.holdTimer = 0;
+    this.holdRepeat = 0;
   }
 
   private measure() {
@@ -114,7 +151,11 @@ export class Input {
 
     if (this.mode === 'pending') {
       if (Math.hypot(cur.x - this.start.x, cur.y - this.start.y) < MOVE_PX) return;
-      if (this.start.item && this.tryGrab(this.start.item)) {
+      this.stopHold();
+      if (this.repeating) {
+        // 続けて出している途中で動かしたら、盤面を動かすだけ
+        this.mode = 'pan';
+      } else if (this.start.item && this.tryGrab(this.start.item)) {
         this.mode = 'drag';
       } else {
         this.mode = 'pan';
@@ -181,7 +222,11 @@ export class Input {
   private up(e: PointerEvent, cancelled: boolean) {
     this.pointers.delete(e.pointerId);
     const p = { x: e.offsetX, y: e.offsetY };
-    if (this.mode === 'pending' && !cancelled) {
+    this.stopHold();
+    // 長押しで続けて出したあとは、ふつうのタップにしない
+    const held = this.repeating;
+    this.repeating = false;
+    if (this.mode === 'pending' && !cancelled && !held) {
       this.click(this.start.cell);
     } else if (this.mode === 'drag') {
       if (cancelled) this.cancelDrag();

@@ -226,6 +226,14 @@ html, body {
 .book-cell.is-now { border-color: #e0892b; background: #fff3d6; box-shadow: 0 0 0 3px rgba(255, 196, 0, 0.35); }
 .book-pic { position: relative; width: 64px; height: 64px; display: grid; place-items: center; }
 .book-pic img { width: 64px; height: 64px; object-fit: contain; }
+.pill.level { position: relative; pointer-events: auto; cursor: default; }
+.xp-tip {
+  display: none; position: absolute; left: 50%; top: calc(100% + 8px); transform: translateX(-50%); z-index: 30; white-space: nowrap;
+  background: var(--ink); color: #fff; font-size: 13px; font-weight: 700; padding: 4px 10px; border-radius: 8px; pointer-events: none;
+}
+.pill.level:hover .xp-tip { display: block; }
+.book-from { margin: 0 0 8px; font-size: 13px; font-weight: 700; background: var(--cream2); border-radius: 10px; padding: 6px 10px; }
+.need { cursor: pointer; }
 .book-cell.is-unknown .book-pic img { filter: brightness(0) opacity(0.28); }
 .book-q { position: absolute; inset: 0; display: grid; place-items: center; font-size: 30px; font-weight: 800; color: #fff; text-shadow: 0 2px 0 rgba(74, 47, 29, 0.6); }
 .book-lv { font-size: 12px; font-weight: 800; color: #fff; background: #e0892b; border-radius: 999px; padding: 0 7px; line-height: 17px; }
