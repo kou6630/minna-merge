@@ -1,6 +1,6 @@
 // 画面の上に重ねる DOM の表示（レベル・エネルギー・コイン・情報欄・お知らせ・レベルアップ）
 import { MAX_LEVEL, LEVEL_GRANTS, canTrashGenPart,
-  CHAIN_BY_KEY, ENERGY_MAX, GEM_ENERGY_AMOUNT, GEM_ENERGY_COST, GEN_WORK_TIER, GIFTS, genRefillCost, OWNER_OF_CHAIN, chainOfKind, itemName, isGeneratorKind, isGiftKind, kindOf, maxCharges, maxTierOfKind,
+  CHAIN_BY_KEY, ENERGY_MAX, GEM_ENERGY_AMOUNT, gemEnergyCost, GEN_WORK_TIER, GIFTS, genRefillCost, OWNER_OF_CHAIN, chainOfKind, itemName, isGeneratorKind, isGiftKind, kindOf, maxCharges, maxTierOfKind,
   nextEnergyMs, scrapCoins, syncCharges, syncEnergy, tierOfKind, UNDO_SELL_MS, xpToNext,
 } from '@minna/shared';
 import type { GameEvent, Item, Player, World } from '@minna/shared';
@@ -40,6 +40,8 @@ export class Hud {
   /** ジェムでスタミナを回復する */
   onBuyEnergy: () => void = () => {};
   private gems = 0;
+  /** 今ジェムでスタミナを買う値段 */
+  private gemCost = 10;
 
   constructor(
     private m: Manifest,
@@ -67,7 +69,6 @@ export class Hud {
     $('gemShop').onclick = (e) => { if (e.target === $('gemShop')) $('gemShop').hidden = true; };
     $('gemBuyEnergy').onclick = () => this.onBuyEnergy();
     $('gemEnergyAmount').textContent = `+${GEM_ENERGY_AMOUNT}`;
-    $('gemEnergyCost').textContent = String(GEM_ENERGY_COST);
   }
 
   img(kind: number) {
@@ -102,6 +103,7 @@ export class Hud {
     const g = document.getElementById('gems');
     if (g) g.textContent = String(p.gems ?? 0);
     this.gems = p.gems ?? 0;
+    this.gemCost = gemEnergyCost(p, now);
     if (!$('gemShop').hidden) this.renderGemShop();
   }
 
@@ -117,9 +119,12 @@ export class Hud {
 
   private renderGemShop() {
     $('gemHave').textContent = String(this.gems);
-    const ok = this.gems >= GEM_ENERGY_COST;
+    const cost = this.gemCost;
+    $('gemEnergyCost').textContent = String(cost);
+    const ok = this.gems >= cost;
     $<HTMLButtonElement>('gemBuyEnergy').disabled = !ok;
-    $('gemNote').textContent = ok ? '満タンをこえて回復できる' : `ジェムがあと${GEM_ENERGY_COST - this.gems}足りない。ストーリーをクリアするともらえる`;
+    $('gemNote').textContent = (ok ? '満タンをこえて回復できる' : `ジェムがあと${cost - this.gems}足りない。ストーリーをクリアするともらえる`)
+      + '。値段は使うたびに倍になり、夜0時に10へ戻る';
   }
 
   /** 選んでいるアイテムの表示を、今の盤面に合わせ直す */

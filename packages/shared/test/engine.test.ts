@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import {
+import { jstDay,
   CHAINS, ENERGY_MAX, GEN_WORK_TIER, ENERGY_REGEN_SEC, HOLD_MS, apply, addPlayer, cellAt, createWorld, emptyWorld, expireHolds,
   START_BLOCK, fromJson, parseAction, scrapCoins, isOpenCell, kindOf, mulberry32, openBlock, syncEnergy, toJson, xpToNext,
 } from '../src/index.ts';
@@ -142,6 +142,9 @@ test('エネルギーがないとタップできず、時間で回復する', ()
   const gen = [...w.items.values()].find((i) => i.owner === 'a')!;
   p.energy = 0;
   p.energyAt = T0;
+  // その日の無料のスタミナ（1日1回）は、もうもらったことにする
+  p.freeEnergyUsed = true;
+  p.day = jstDay(T0);
   const r = apply(w, 'a', { t: 'tap', gen: gen.id }, T0, rng);
   assert.equal(!r.ok && r.reason, 'energy');
   syncEnergy(p, T0 + ENERGY_REGEN_SEC * 1000 * 3 + 500);

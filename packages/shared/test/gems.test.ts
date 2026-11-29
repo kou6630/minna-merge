@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  ENERGY_MAX, GEM_ENERGY_AMOUNT, GEM_ENERGY_COST, LEVEL_UP_ENERGY, addPlayer, apply, emptyWorld, genRefillCost, grantXp, kindOf, makeOrder,
+  ENERGY_MAX, GEM_ENERGY_AMOUNT, gemEnergyCost, DAILY_FREE_ENERGY, LEVEL_UP_ENERGY, addPlayer, apply, emptyWorld, genRefillCost, grantXp, kindOf, makeOrder,
   maxCharges, mulberry32, orderCoins, parseAction, xpToNext,
 } from '../src/index.ts';
 
@@ -18,21 +18,41 @@ function setup() {
   return { w, p, gen };
 }
 
-test('ジェムでスタミナ回復: 35ジェムで +50（満タンをこえてもよい）。足りなければできない', () => {
-  assert.equal(GEM_ENERGY_COST, 35);
+test('ジェムでスタミナ回復: その日の1回目は10ジェムで +50、使うたびに倍。日本時間の夜0時に10へ戻る', () => {
   assert.equal(GEM_ENERGY_AMOUNT, 50);
   const { w, p } = setup();
-  p.gems = 2 * GEM_ENERGY_COST + 5;
+  p.gems = 10 + 20 + 40 + 5;
   p.energy = 3;
   const r = apply(w, 'a', { t: 'buyEnergy' }, T0, rng);
-  assert.ok(r.ok && r.events.some((e) => e.t === 'gemUse' && e.what === 'energy' && e.gems === GEM_ENERGY_COST));
+  assert.ok(r.ok && r.events.some((e) => e.t === 'gemUse' && e.what === 'energy' && e.gems === 10));
   assert.equal(p.energy, 3 + GEM_ENERGY_AMOUNT);
-  assert.equal(p.gems, GEM_ENERGY_COST + 5);
+  assert.equal(gemEnergyCost(p, T0), 20);
+  assert.ok(apply(w, 'a', { t: 'buyEnergy' }, T0, rng).ok);
   assert.ok(apply(w, 'a', { t: 'buyEnergy' }, T0, rng).ok);
   assert.ok(p.energy > ENERGY_MAX);
+  assert.equal(p.gems, 5);
   const no = apply(w, 'a', { t: 'buyEnergy' }, T0, rng);
   assert.equal(!no.ok && no.reason, 'gems');
-  assert.equal(p.gems, 5);
+  // 次の日（日本時間）になると10に戻る
+  const next = T0 + 24 * 3600_000;
+  assert.equal(gemEnergyCost(p, next), 10);
+});
+
+test('1日1回: スタミナが0のとき発生器を押すと、スタミナ +100 がもらえる（次の日にまたもらえる）', () => {
+  const { w, p, gen } = setup();
+  p.energy = 0;
+  p.energyAt = T0;
+  const r = apply(w, 'a', { t: 'tap', gen: gen.id }, T0, rng);
+  assert.ok(r.ok && r.events.some((e) => e.t === 'dailyEnergy' && e.energy === DAILY_FREE_ENERGY));
+  assert.equal(p.energy, DAILY_FREE_ENERGY - 1);
+  // 同じ日は1回だけ
+  p.energy = 0;
+  const no = apply(w, 'a', { t: 'tap', gen: gen.id }, T0, rng);
+  assert.equal(!no.ok && no.reason, 'energy');
+  // 次の日はまたもらえる
+  const next = T0 + 24 * 3600_000;
+  p.energyAt = next;
+  assert.ok(apply(w, 'a', { t: 'tap', gen: gen.id }, next, rng).ok);
 });
 
 test('ジェムで発生器をすぐ満タン: 使い切ったときだけ（10回ごとに1ジェム）。1回でも残っている・ほかの人の発生器はできない', () => {

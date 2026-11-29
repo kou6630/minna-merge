@@ -195,8 +195,15 @@ export const ENERGY_REGEN_SEC = 60;
  * スタミナ回復: GEM_ENERGY_COST ジェムで +GEM_ENERGY_AMOUNT（上限をこえてもよい）。
  * 試算: ジェムを全部スタミナに使うと、待ち時間がおよそ半分になる値段（それより安いと待ちがなくなる）
  */
-export const GEM_ENERGY_COST = 35;
+/** ジェムでスタミナ回復の値段: その日の1回目が GEM_ENERGY_FIRST、使うたびに倍（日本時間の夜0時に戻る） */
+export const GEM_ENERGY_FIRST = 10;
 export const GEM_ENERGY_AMOUNT = 50;
+/** 1日1回（日本時間の夜0時で戻る）、スタミナが0のときにもらえるスタミナ */
+export const DAILY_FREE_ENERGY = 100;
+/** 日本時間の日付（夜0時で変わる）。'2026-11-30' の形 */
+export function jstDay(now: number): string {
+  return new Date(now + 9 * 3600_000).toISOString().slice(0, 10);
+}
 /** 発生器をすぐ満タンにする: いつも GEN_REFILL_GEMS ジェム */
 export const GEN_REFILL_GEMS = 5;
 export function genRefillCost(_missing: number): number {

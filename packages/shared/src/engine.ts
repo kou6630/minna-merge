@@ -1,7 +1,7 @@
 // 盤面のルール。DOM にも通信にも依存しない。
 // P0 ではブラウザの中で、P1 からはサーバーで、同じコードを動かす。
 import {
-  CHAIN_BY_KEY, CUSTOMERS, ENERGY_MAX, LEVEL_UP_ENERGY, orderCoins, GEM_ENERGY_AMOUNT, GEM_ENERGY_COST, genRefillCost, GEN_WORK_TIER, ENERGY_REGEN_SEC, HOLD_MS, LEVEL_GRANTS, LEVEL_TIER_UP, MAX_LEVEL,
+  CHAIN_BY_KEY, CUSTOMERS, ENERGY_MAX, LEVEL_UP_ENERGY, orderCoins, GEM_ENERGY_AMOUNT, GEM_ENERGY_FIRST, DAILY_FREE_ENERGY, jstDay, genRefillCost, GEN_WORK_TIER, ENERGY_REGEN_SEC, HOLD_MS, LEVEL_GRANTS, LEVEL_TIER_UP, MAX_LEVEL,
   OWNER_OF_CHAIN, orderCustomerCount, orderDoubleCount, SPAWN_RADIUS, WORLD_ORDER_BONUS, WORLD_ORDER_SLOTS, START_COINS, STORAGE_MAX, STORAGE_START, chainOfKind, isGeneratorKind, kindOf,
   GIFTS, secondItemChance, STORY_CLEAR_GIFTS, STORY_HALF_GIFTS, UNDO_SELL_MS, cappedClearXp, commonCount, isGiftKind, levelGiftTiers, maxTierOfKind, mergeXp, scrapCoins, sellCoins, storageCost, tierOfKind, xpToNext,
 } from './defs.ts';
@@ -62,6 +62,10 @@ export type Player = {
   coins: number;
   /** ジェム（チャプタークリア報酬など） */
   gems: number;
+  /** 日ごとの記録（日本時間の日付）: その日に無料のスタミナをもらったか・ジェムでスタミナを買った回数 */
+  day?: string;
+  freeEnergyUsed?: boolean;
+  gemEnergyBuys?: number;
   /** 商店街復興ストーリーの進行 */
   story: StoryProgress;
   /** 注文（ウェーブ式: 全部納品すると、次の組がまとめて来る） */
@@ -169,6 +173,7 @@ export type GameEvent =
   | { t: 'rewardTaken'; player: string; id: number; kind: number; cell: number }
   /** ジェムを使った。what: energy = スタミナ回復 / gen = 発生器をすぐ満タン（gen はその発生器の id） */
   | { t: 'gemUse'; player: string; what: 'energy' | 'gen'; gems: number; energy?: number; gen?: number }
+  | { t: 'dailyEnergy'; player: string; energy: number }
   /** みんなのシャッターに1個納品した（ほかの参加者にも届く）。have / count はそのあとの数 */
   | { t: 'shutterGive'; player: string; name: string; order: number; block: number; kind: number; have: number; count: number };
 
@@ -385,6 +390,21 @@ function earlyBread(n: number): number[] {
 }
 
 /** そのレベルまでにもらえる発生器 */
+/** 日が変わっていたら（日本時間の夜0時）、日ごとの記録を戻す */
+function rollDay(p: Player, now: number) {
+  const d = jstDay(now);
+  if (p.day === d) return;
+  p.day = d;
+  p.freeEnergyUsed = false;
+  p.gemEnergyBuys = 0;
+}
+
+/** 今ジェムでスタミナを買うときの値段（その日の1回目が10、使うたびに倍） */
+export function gemEnergyCost(p: Player, now: number): number {
+  const n = p.day === jstDay(now) ? (p.gemEnergyBuys ?? 0) : 0;
+  return GEM_ENERGY_FIRST * 2 ** n;
+}
+
 export function ownedGeneratorKeys(level: number): string[] {
   return Object.entries(LEVEL_GRANTS).filter(([l]) => Number(l) <= level).flatMap(([, keys]) => keys);
 }
@@ -1244,7 +1264,15 @@ function applyInner(world: World, p: Player, a: Action, now: number, rng: Rng): 
       if (heldByOther(world, g.id, p.id, now)) return reject('held');
       syncEnergy(p, now);
       syncCharges(g, now);
-      if (p.energy < def.energyCost) return reject('energy');
+      if (p.energy < def.energyCost) {
+        // 1日1回: スタミナが0になったら DAILY_FREE_ENERGY もらえる
+        rollDay(p, now);
+        if (p.freeEnergyUsed) return reject('energy');
+        p.freeEnergyUsed = true;
+        p.energy += DAILY_FREE_ENERGY;
+        if (p.energy >= ENERGY_MAX) p.energyAt = now;
+        events.push({ t: 'dailyEnergy', player: p.id, energy: DAILY_FREE_ENERGY });
+      }
       if ((g.charges ?? 0) <= 0) return reject('no-charge');
       // レベルと、発生器の段階で出る物が増える
       const rows = def.produces.filter((r) => r.minLevel <= p.level && (r.minTier ?? 1) <= tierOfKind(g.kind));
@@ -1278,11 +1306,14 @@ function applyInner(world: World, p: Player, a: Action, now: number, rng: Rng): 
 
     case 'buyEnergy': {
       syncEnergy(p, now);
-      if (p.gems < GEM_ENERGY_COST) return reject('gems');
-      p.gems -= GEM_ENERGY_COST;
+      rollDay(p, now);
+      const cost = gemEnergyCost(p, now);
+      if (p.gems < cost) return reject('gems');
+      p.gems -= cost;
+      p.gemEnergyBuys = (p.gemEnergyBuys ?? 0) + 1;
       p.energy += GEM_ENERGY_AMOUNT;
       if (p.energy >= ENERGY_MAX) p.energyAt = now;
-      events.push({ t: 'gemUse', player: p.id, what: 'energy', gems: GEM_ENERGY_COST, energy: GEM_ENERGY_AMOUNT });
+      events.push({ t: 'gemUse', player: p.id, what: 'energy', gems: cost, energy: GEM_ENERGY_AMOUNT });
       return done();
     }
 

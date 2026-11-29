@@ -234,6 +234,7 @@ async function boot(conn: Conn, opts?: { previewMode?: boolean }) {
       let delivery: Extract<GameEvent, { t: 'order' }> | undefined;
       for (const e of events) {
         if (e.t === 'levelup') hud.queueAward(e);
+        if (e.t === 'dailyEnergy' && e.player === conn.me) hud.toast(`今日の1回だけ！ スタミナ +${e.energy} のプレゼント（夜0時にまたもらえる）`);
         if (e.t === 'order' && e.player === conn.me) tutorial?.orderDone();
         if (e.t === 'sold') hud.showUndo(e.kind, e.coins);
         if (e.t === 'unsold') {
