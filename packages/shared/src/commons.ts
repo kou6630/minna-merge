@@ -2,7 +2,7 @@
 // 盤面は1人1枚のままで、シャッター（土地）だけをみんなで共有する。
 // だれかが納品すると全員のシャッターの数が進み、そろうと全員の盤面の同じ場所が同時に開く。
 import { OWNER_OF_CHAIN, chainOfKind } from './defs.ts';
-import { BLOCKS_X, BLOCKS_Y, START_BLOCK, blockDist, copyWorldOrder, frontierBlocks, openBlock, shutterNeed } from './engine.ts';
+import { BLOCKS_X, BLOCKS_Y, START_BLOCK, blockDist, blockInPlay, copyWorldOrder, frontierBlocks, openBlock, shutterNeed } from './engine.ts';
 import type { Op, Rng, World, WorldOrder } from './engine.ts';
 
 export type Commons = {
@@ -46,7 +46,7 @@ export function makeCommonOrder(c: Commons, block: number, level: number, rng: R
 
 /** 開いた所のとなりのシャッター全部に依頼を付ける（開いた区画の依頼は消す） */
 export function ensureCommonOrders(c: Commons, level: number, rng: Rng) {
-  c.orders = c.orders.filter((o) => !c.blocks[o.block]);
+  c.orders = c.orders.filter((o) => !c.blocks[o.block] && blockInPlay(o.block));
   const taken = new Set(c.orders.map((o) => o.block));
   for (const block of frontierBlocks(c.blocks, taken).sort((a, b) => blockDist(a) - blockDist(b))) {
     c.orders.push(makeCommonOrder(c, block, level, rng));

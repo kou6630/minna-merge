@@ -17,21 +17,26 @@ export const BLOCKS_Y = H / BLOCK;
 /** 最初に開いている区画（左下の 5×5） */
 export const START_BLOCK = (BLOCKS_Y - 1) * BLOCKS_X;
 /**
- * 遊べる範囲: 左下の PLAY_BLOCKS×PLAY_BLOCKS 区画（50×50マス）。右と上は使わない。
+ * 遊べる範囲: 左下の 横 PLAY_BLOCKS_X × 縦 PLAY_BLOCKS_Y 区画（20×25マス）。右と上は使わない。
  * マスの番号は 100×100 のままなので、前のセーブもそのまま読める
  */
-export const PLAY_BLOCKS = 10;
-/** 遊べる範囲のマスの数（1辺） */
-export const PLAY_CELLS = PLAY_BLOCKS * BLOCK;
+export const PLAY_BLOCKS_X = 4;
+export const PLAY_BLOCKS_Y = 5;
+/** 遊べる範囲のマスの数（横・縦） */
+export const PLAY_CELLS_X = PLAY_BLOCKS_X * BLOCK;
+export const PLAY_CELLS_Y = PLAY_BLOCKS_Y * BLOCK;
 /** 遊べる範囲のいちばん上の行（マス） */
-export const PLAY_Y0 = H - PLAY_CELLS;
+export const PLAY_Y0 = H - PLAY_CELLS_Y;
 export function blockInPlay(idx: number): boolean {
   const bx = idx % BLOCKS_X;
   const up = BLOCKS_Y - 1 - Math.floor(idx / BLOCKS_X);
-  return bx < PLAY_BLOCKS && up < PLAY_BLOCKS && idx >= 0 && idx < BLOCKS_X * BLOCKS_Y;
+  return bx < PLAY_BLOCKS_X && up < PLAY_BLOCKS_Y && idx >= 0 && idx < BLOCKS_X * BLOCKS_Y;
 }
-/** 区画の数がもとの 400 から減った分、シャッターの難しさの上がり方を早める（4倍だと前と同じ。少しやさしく3倍） */
-const SHUTTER_PACE = 3;
+/**
+ * 区画の数がもとの 400 から減った分、シャッターの難しさの上がり方を早める。
+ * 400 ÷ 区画の数 倍で前と同じ。少しやさしく、その 4分の3
+ */
+const SHUTTER_PACE = (0.75 * (BLOCKS_X * BLOCKS_Y)) / (PLAY_BLOCKS_X * PLAY_BLOCKS_Y);
 
 export type Item = {
   id: number;
@@ -344,7 +349,7 @@ function openNeighborBoxes(world: World, cell: number, ops: Op[]) {
 export function blockOuterness(idx: number): number {
   const x = idx % BLOCKS_X;
   const y = BLOCKS_Y - 1 - Math.floor(idx / BLOCKS_X);
-  return Math.min(1, Math.hypot(x, y) / Math.hypot(PLAY_BLOCKS - 1, PLAY_BLOCKS - 1));
+  return Math.min(1, Math.hypot(x, y) / Math.hypot(PLAY_BLOCKS_X - 1, PLAY_BLOCKS_Y - 1));
 }
 
 /**

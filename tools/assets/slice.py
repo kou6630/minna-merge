@@ -710,6 +710,17 @@ def main():
                 (OUT / "ui").mkdir(parents=True, exist_ok=True)
                 fit(pieces[0], 160).save(OUT / "ui" / "gift50.png", optimize=True)
                 manifest["icons"]["gift50"] = "assets/ui/gift50.png"
+            elif name == "item-fishbone":
+                # 魚の系列の1段目（小魚 → 魚の骨）。ほかのアイテムと同じ 192px に収める
+                a = np.asarray(Image.open(path).convert("RGB"))
+                pieces = [cutout(a)]
+                fit(pieces[0], 192).save(OUT / "items" / f"{CHAIN_INDEX['fish'] * 100 + 1}.png", optimize=True)
+            elif name == "ui-shopbox":
+                a = np.asarray(Image.open(path).convert("RGB"))
+                pieces = [cutout(a)]
+                (OUT / "ui").mkdir(parents=True, exist_ok=True)
+                fit(pieces[0], 160).save(OUT / "ui" / "shopbox.png", optimize=True)
+                manifest["icons"]["shopbox"] = "assets/ui/shopbox.png"
             elif name == "ui-shop":
                 a = np.asarray(Image.open(path).convert("RGB"))
                 pieces = [cutout(a)]

@@ -1,7 +1,7 @@
 // 盤面の描画（PixiJS）。ルールは持たず、ops を受けて見た目を合わせるだけ。
 import { Application, Container, Graphics, Sprite, Text, TilingSprite } from 'pixi.js';
 import type { Texture, Ticker } from 'pixi.js';
-import { BLOCK, BLOCKS_X, GIFTS, H, PLAY_CELLS, PLAY_Y0, W, blockInPlay, cellX, cellY, isGeneratorKind, isGiftKind, isWorkingGenerator, maxTierOfKind, tierOfKind, waitingShutters } from '@minna/shared';
+import { BLOCK, BLOCKS_X, GIFTS, H, PLAY_CELLS_X, PLAY_CELLS_Y, PLAY_Y0, W, blockInPlay, cellX, cellY, isGeneratorKind, isGiftKind, isWorkingGenerator, maxTierOfKind, tierOfKind, waitingShutters } from '@minna/shared';
 import type { CursorInfo, GameEvent, Item, Op, World, WorldOrder } from '@minna/shared';
 import { Tweens, ease } from './tween.ts';
 
@@ -141,8 +141,8 @@ export class Board {
 
   zoomAt(sx: number, sy: number, factor: number) {
     const before = this.cam.toLocal({ x: sx, y: sy });
-    // いちばん小さくしたとき、遊べる範囲（50×50マス）が画面にちょうど収まるくらいまで
-    const fit = (Math.min(this.app.screen.width, this.app.screen.height) * 0.9) / (PLAY_CELLS * CELL);
+    // いちばん小さくしたとき、遊べる範囲（20×25マス）が画面にちょうど収まるくらいまで
+    const fit = Math.min(this.app.screen.width / (PLAY_CELLS_X * CELL), this.app.screen.height / (PLAY_CELLS_Y * CELL)) * 0.9;
     const s = Math.min(2, Math.max(Math.min(0.5, fit), this.cam.scale.x * factor));
     this.cam.scale.set(s);
     this.cam.x = sx - before.x * s;
@@ -153,9 +153,9 @@ export class Board {
   /** 盤面が画面の外へ行きすぎないようにする */
   private clampCam() {
     const s = this.cam.scale.x;
-    // 遊べる範囲（左下の 50×50マス）の中だけ映す
-    const mw = PLAY_CELLS * CELL * s;
-    const mh = PLAY_CELLS * CELL * s;
+    // 遊べる範囲（左下の 20×25マス）の中だけ映す
+    const mw = PLAY_CELLS_X * CELL * s;
+    const mh = PLAY_CELLS_Y * CELL * s;
     const oy = PLAY_Y0 * CELL * s;
     const sw = this.app.screen.width;
     const sh = this.app.screen.height;

@@ -104,9 +104,10 @@ test('右上（外側）の区画ほど、ダンボールの中身の段階が�
     return items.reduce((s, k) => s + tierOfKind(k), 0) / items.length;
   };
   // 同じレベルでも、外側ほど高い
+  // 遊べる範囲（横4×縦5区画）の中で: 最初のとなり → まん中 → 右上の角
   const near = avgTier(1, 0, 10);
-  const mid = avgTier(8, 8, 10);
-  const far = avgTier(19, 19, 10);
+  const mid = avgTier(2, 2, 10);
+  const far = avgTier(3, 4, 10);
   assert.ok(near < mid && mid < far, `${near} < ${mid} < ${far}`);
   assert.ok(far >= 6);
 });

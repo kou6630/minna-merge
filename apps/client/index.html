@@ -197,15 +197,10 @@
           <div id="shopOffers" class="shop-grid"></div>
         </div>
         <div id="shopSellPane" hidden>
-          <p class="shop-note">出品中 <b id="shopMineCount">0 / 5</b>。売れたらコインが入ります。とりけすと受け取り枠に戻ります</p>
-          <div id="shopMine" class="shop-grid"></div>
-          <p class="shop-note">倉庫の物を選んで、値段（1〜300コイン）を決めて出品</p>
+          <p class="shop-note">出品の木枠 <b id="shopMineCount">0 / 5</b>。下の倉庫の物を、空いている箱へドラッグして入れると出品できます（木枠は横にドラッグでスライド）</p>
+          <div id="shopFrame" class="shop-frame"><div id="shopBoxes" class="shop-boxes"></div></div>
+          <p class="shop-note">倉庫（発生器・プレゼント箱は出品できません。盤面の物は、先に倉庫へ入れてください）</p>
           <div id="shopStore" class="shop-store"></div>
-          <div class="shop-put">
-            <span id="shopPick">倉庫の物を選んでください</span>
-            <label><img src="assets/ui/coin.png" alt="コイン" /><input id="shopPrice" type="number" min="1" max="300" step="1" value="50" inputmode="numeric" /></label>
-            <button id="shopPut" class="btn btn-small" type="button" disabled>出品する</button>
-          </div>
         </div>
       </div>
     </div>

@@ -72,6 +72,25 @@ html, body {
 .shop-slot { width: 56px; height: 56px; border: 2px solid #c9a77c; border-radius: 10px; background: #fff8ec; padding: 2px; cursor: pointer; }
 .shop-slot img { width: 100%; height: 100%; object-fit: contain; }
 .shop-slot.on { border-color: var(--ink); box-shadow: 0 0 0 3px var(--accent, #ffcf5a); }
+.shop-frame {
+  overflow-x: auto; overflow-y: hidden; touch-action: pan-x; cursor: grab; scrollbar-width: thin;
+  background: linear-gradient(180deg, #c98d52, #a86b35); border: 4px solid #6e4321; border-radius: 14px; padding: 10px;
+  box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.25), inset 0 -4px 0 rgba(0, 0, 0, 0.2);
+}
+.shop-frame.grabbing { cursor: grabbing; }
+.shop-boxes { display: flex; gap: 10px; width: max-content; }
+.shop-box {
+  position: relative; width: 132px; min-height: 170px; flex: none; display: flex; flex-direction: column; align-items: center; gap: 3px;
+  background: url(/assets/ui/shopbox.png) center 6px / 110px no-repeat, rgba(255, 244, 222, 0.92); border: 3px solid #6e4321; border-radius: 12px; padding: 100px 6px 6px; font-size: 12px; text-align: center;
+}
+.shop-box.empty { color: #6e4321; font-weight: 700; justify-content: flex-end; }
+.shop-box.drop-hover { box-shadow: 0 0 0 4px #7dff7d; }
+.shop-box .it { position: absolute; top: 16px; left: 50%; width: 64px; height: 64px; transform: translateX(-50%); object-fit: contain; filter: drop-shadow(0 3px 2px rgba(0,0,0,.35)); }
+.shop-box b { font-size: 12px; line-height: 1.2; }
+.shop-box input { width: 64px; font: inherit; padding: 2px 4px; border: 2px solid var(--ink); border-radius: 6px; }
+.shop-box .row { display: flex; align-items: center; gap: 4px; }
+.shop-box .row img { width: 18px; height: 18px; }
+.shop-slot.dragging { opacity: 0.35; }
 .shop-put { display: flex; align-items: center; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
 .shop-put span { flex: 1; font-weight: 700; min-width: 120px; }
 .shop-put label { display: flex; align-items: center; gap: 4px; }
@@ -973,3 +992,6 @@ body:has(.net-status:not([hidden])) .toasts { top: 108px; }
 @media (prefers-reduced-motion: reduce) {
   .cutin-lines { animation: none; }
 }
+
+.join-mode { white-space: pre-line; }
+.join-mode.is-new { font-size: 16px; }

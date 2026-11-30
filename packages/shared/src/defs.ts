@@ -46,7 +46,7 @@ export const CHAINS: ChainDef[] = [
   { index: 1, key: 'sweets', name: 'お菓子', tiers: ['砂糖', 'あめ玉', 'クッキー', 'ドーナツ', 'プリン', 'ショートケーキ', 'ホールケーキ', 'ウェディングケーキ'] },
   { index: 2, key: 'veg', name: '野菜', tiers: ['野菜の種', 'ポットの苗', 'にんじん', 'トマト', 'キャベツ', '野菜かご', '野菜のサラダボウル', '野菜の山盛り'] },
   { index: 3, key: 'flower', name: '花', tiers: ['花の種袋', '新芽', 'つぼみ', 'チューリップ', 'ひまわり', '花束', '花かご', '花のアーチ'] },
-  { index: 4, key: 'fish', name: '魚', tiers: ['小魚', 'アジ', 'サバ', 'タイ', 'マグロ', '刺身の盛り合わせ', '寿司げた', '豪華な舟盛り'] },
+  { index: 4, key: 'fish', name: '魚', tiers: ['魚の骨', 'アジ', 'サバ', 'タイ', 'マグロ', '刺身の盛り合わせ', '寿司げた', '豪華な舟盛り'] },
   { index: 5, key: 'goods', name: '雑貨', tiers: ['ボタン', '糸巻き', 'ハンカチ', 'マグカップ', 'ランプ', '置き時計', '招き猫', 'からくり時計'] },
   { index: 6, key: 'tools', name: '工具', tiers: ['くぎ', 'ねじ回し', 'かなづち', 'のこぎり', 'ペンキ缶', 'はしご', '作業台', '新しい看板'] },
   { index: 7, key: 'drink', name: 'ジュース', tiers: ['水のコップ', '氷水', 'レモン水', 'りんごジュース', 'オレンジジュース', 'ミックスジュース', 'フルーツソーダ', 'ジュースのピッチャーセット'] },
@@ -211,7 +211,7 @@ export function genRefillCost(_missing: number): number {
 }
 /** 光るカーソル: ほかの人のカーソルは光っている。ぶつかると2人ともスタミナ。同じ相手とは15分ぶつかれない（ほかの人とはぶつかれる） */
 export const GLOW_COOLDOWN_MS = 15 * 60_000;
-export const GLOW_ENERGY = 5;
+export const GLOW_ENERGY = 10;
 /** ぶつかったとみなす近さ（マス） */
 export const GLOW_HIT_R = 1;
 export const START_COINS = 0;

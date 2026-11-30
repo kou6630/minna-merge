@@ -156,13 +156,15 @@ test('読み込むと、まだ取り出していない箱のピザなどは、�
   assert.equal(w2.items.get(out.id)!.kind, kindOf('pizza', 2));
 });
 
-test('遊べる範囲は左下の 10×10 区画（シャッター99枚）。外にはシャッターの依頼が出ない', () => {
+test('遊べる範囲は左下の 横4×縦5 区画（シャッター19枚）。外にはシャッターの依頼が出ない', () => {
   let n = 0;
   for (let i = 0; i < 400; i++) if (blockInPlay(i)) n++;
-  assert.equal(n, 100);
+  assert.equal(n, 20);
   assert.ok(blockInPlay(START_BLOCK));
-  assert.ok(!blockInPlay(START_BLOCK + 10));
-  assert.ok(!blockInPlay(START_BLOCK - 20 * 10));
+  assert.ok(blockInPlay(START_BLOCK + 3));
+  assert.ok(!blockInPlay(START_BLOCK + 4));
+  assert.ok(blockInPlay(START_BLOCK - 20 * 4));
+  assert.ok(!blockInPlay(START_BLOCK - 20 * 5));
   const all = new Uint8Array(400).fill(1);
   for (let i = 0; i < 400; i++) if (!blockInPlay(i)) all[i] = 0;
   assert.deepEqual(frontierBlocks(all, new Set()), []);

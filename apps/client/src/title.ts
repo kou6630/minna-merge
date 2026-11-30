@@ -335,16 +335,17 @@ export class Title {
   private showMode() {
     const m = this.acctMode;
     const mode = $('joinMode');
-    mode.className = 'join-mode' + (m === 'new' || m === 'set' ? ' is-new' : '');
-    mode.textContent = m === 'new' ? '★ はじめての名前です。新しく登録します ★'
-      : m === 'set' ? '★ パスワードを新しく作ってください ★'
+    // ログインする人（パスワードを決めてある人）以外は、まず「新しくパスワードを設定」と大きく出す
+    const making = m !== 'login';
+    mode.className = 'join-mode' + (making ? ' is-new' : '');
+    mode.textContent = m === 'set' ? '★ 新しくパスワードを設定してください ★\n（前から遊んでいる人も、最初の1回だけ決めます）'
+      : m === 'new' ? '★ はじめての名前です。新しくパスワードを設定してください ★'
       : m === 'login' ? 'パスワードを入れてログイン'
-      : '名前とパスワードを入れてください';
-    const making = m === 'new' || m === 'set';
+      : '★ はじめての人は、名前と新しいパスワードを設定してください ★';
     $('joinPassLabel').textContent = making ? '新しいパスワード' : 'パスワード';
     $<HTMLInputElement>('joinPass').autocomplete = making ? 'new-password' : 'current-password';
     $('joinPass2Field').hidden = !making;
-    $('joinSubmit').textContent = m === 'new' ? '登録して入る' : m === 'set' ? 'パスワードを決めて入る' : 'ログイン';
+    $('joinSubmit').textContent = m === 'login' ? 'ログイン' : m === 'set' ? 'パスワードを決めて入る' : '登録して入る';
     $('joinNote').textContent = making
       ? '半角の英字と数字を両方入れて5〜13文字（例: tako123）。次からは、この名前とパスワードでログインします。忘れたらサーバーの持ち主に言ってください'
       : 'パスワードを忘れたら、サーバーの持ち主に言ってください';
