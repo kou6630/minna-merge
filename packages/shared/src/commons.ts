@@ -35,11 +35,16 @@ export function commonsFromJson(j: CommonsJson): Commons {
   return c;
 }
 
-const openCount = (c: Commons) => c.blocks.reduce((s, b) => s + b, 0);
+const openCount = (c: Commons) => {
+  let n = 0;
+  for (let i = 0; i < c.blocks.length; i++) if (c.blocks[i] && blockInPlay(i)) n++;
+  return n;
+};
 
 /** level: 参加しているうちでいちばん進んでいる人のレベル */
 export function makeCommonOrder(c: Commons, block: number, level: number, rng: Rng): WorldOrder {
-  const { kind, count } = shutterNeed(level, openCount(c), rng);
+  const avoid = new Set(c.orders.flatMap((o) => o.needs.map((n) => n.kind)));
+  const { kind, count } = shutterNeed(level, openCount(c), rng, avoid);
   const owner = OWNER_OF_CHAIN[chainOfKind(kind).key] ?? 'bread';
   return { id: c.nextId++, block, owner, needs: [{ kind, count, have: 0 }], contributors: {} };
 }

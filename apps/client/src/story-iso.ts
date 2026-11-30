@@ -1172,21 +1172,18 @@ export class StoryIsoMap {
     return s;
   }
 
-  /** 壁の絵は、かけている壁の帯より必ず前に描く（帯の前後は fixWallDepths で決めたあと） */
+  /** 壁の絵は、かけている壁の帯より必ず前に描く（帯の前後は fixWallDepths で決めたあと。遅延読み込み前でも座標から計算する） */
   private fixArtDepths() {
     for (const [name, sl] of this.slots) {
       if (!name.endsWith('_art')) continue;
       const ap = sl.prop;
       const key = name.slice(0, -4);
-      const was = ap.c.visible;
-      ap.c.visible = true;
-      const a = ap.c.getBounds();
-      ap.c.visible = was;
+      const a = this.propRect(ap);
       let z = -Infinity;
       for (const w of this.wallStrips) {
         if (!w.id.startsWith(`${key}_`)) continue;
-        const b = w.c.getBounds();
-        if (b.x < a.x + a.width && b.x + b.width > a.x && b.y < a.y + a.height && b.y + b.height > a.y) z = Math.max(z, w.c.zIndex);
+        const b = this.propRect(w);
+        if (b.x0 < a.x1 && b.x1 > a.x0 && b.y0 < a.y1 && b.y1 > a.y0) z = Math.max(z, w.c.zIndex);
       }
       if (z >= ap.c.zIndex) ap.c.zIndex = z + 0.01;
     }
@@ -1197,22 +1194,33 @@ export class StoryIsoMap {
     const shopCh: Record<string, number> = { bakery: 3, fry: 4, cake: 5, cloth: 6, cafe: 8, dagashi: 9, gym: 10 };
     for (const s of laterShops) shopCh[s.key] = s.ch;
     const rects: { ch: number; x0: number; y0: number; x1: number; y1: number }[] = [];
-    const add = (o: Container, ch: number) => {
-      const was = o.visible;
-      o.visible = true;
-      const b = o.getBounds();
-      o.visible = was;
-      if (!b.width || !b.height) return;
-      const a = this.worldLayer.toLocal({ x: b.x, y: b.y });
-      const c = this.worldLayer.toLocal({ x: b.x + b.width, y: b.y + b.height });
-      rects.push({ ch, x0: a.x, y0: a.y, x1: c.x, y1: c.y });
+    const addProp = (p: Prop, ch: number) => {
+      if (p.flat) {
+        const r = this.propRect(p);
+        if (r.x1 > r.x0 && r.y1 > r.y0) rects.push({ ch, ...r });
+        return;
+      }
+      const was = p.c.visible;
+      p.c.visible = true;
+      const b = p.c.getBounds();
+      p.c.visible = was;
+      if (b.width > 0 && b.height > 0) {
+        const a = this.worldLayer.toLocal({ x: b.x, y: b.y });
+        const c = this.worldLayer.toLocal({ x: b.x + b.width, y: b.y + b.height });
+        rects.push({ ch, x0: a.x, y0: a.y, x1: c.x, y1: c.y });
+      } else if (p.box) {
+        // 遅延読み込み前の3択の家具も、置かれるマスの大きさで雲をよける
+        const pt = isoPos(p.gx, p.gy);
+        const hw = Math.max(40, 32 * ((p.fw ?? 1) + (p.fh ?? 1)));
+        rects.push({ ch, x0: pt.x - hw, x1: pt.x + hw, y0: pt.y - 120, y1: pt.y + 32 });
+      }
     };
     for (const sl of this.slots.values()) {
       const ch = Number(/^ch(\d+)_/.exec(sl.taskId)?.[1] ?? 0);
-      if (ch) for (const p of [sl.prop, ...(sl.extra ?? [])]) add(p.c, ch);
+      if (ch) for (const p of [sl.prop, ...(sl.extra ?? [])]) addProp(p, ch);
     }
-    for (const [g, list] of this.piles) for (const pl of list) add(pl.prop.c, Number(g.slice(1)));
-    for (const p of this.props) { const ch = shopCh[this.shopOf(p)]; if (ch) add(p.c, ch); }
+    for (const [g, list] of this.piles) for (const pl of list) addProp(pl.prop, Number(g.slice(1)));
+    for (const p of this.props) { const ch = shopCh[this.shopOf(p)]; if (ch) addProp(p, ch); }
     this.clouds = this.clouds.filter((c) => {
       if (c.unit === 99) return true;
       const w = c.sp.width; const h = c.sp.height;
@@ -1744,13 +1752,26 @@ export class StoryIsoMap {
     return { x: p.c.position.x, y: p.c.position.y - up };
   }
 
-  /** その物の、ワールドの中での四角（平らな物は内側の入れ物で動かしているので、実際に描かれている所で測る） */
+  /** その物の、ワールドの中での四角（平らな物は座標から直接出すので、遅延読み込み前でも正しく測れる） */
   private propRect(p: Prop) {
     if (p.flat) {
-      const g = p.sp.getBounds();
-      const a = this.worldLayer.toLocal({ x: g.x, y: g.y });
-      const b = this.worldLayer.toLocal({ x: g.x + g.width, y: g.y + g.height });
-      return { x0: Math.min(a.x, b.x), x1: Math.max(a.x, b.x), y0: Math.min(a.y, b.y), y1: Math.max(a.y, b.y) };
+      const f = p.flat;
+      if (f.kind === 'floor') {
+        const p0 = isoPos(f.gx0, f.gy0);
+        const p1 = isoPos(f.gx0 + f.w, f.gy0);
+        const p2 = isoPos(f.gx0, f.gy0 + f.h);
+        const p3 = isoPos(f.gx0 + f.w, f.gy0 + f.h);
+        return {
+          x0: Math.min(p0.x, p1.x, p2.x, p3.x), x1: Math.max(p0.x, p1.x, p2.x, p3.x),
+          y0: Math.min(p0.y, p1.y, p2.y, p3.y), y1: Math.max(p0.y, p1.y, p2.y, p3.y),
+        };
+      }
+      const p0 = isoPos(f.gx0, f.gy0);
+      const p1 = f.kind === 'wallx' ? isoPos(f.gx0 + f.w, f.gy0) : isoPos(f.gx0, f.gy0 + f.w);
+      return {
+        x0: Math.min(p0.x, p1.x), x1: Math.max(p0.x, p1.x),
+        y0: Math.min(p0.y, p1.y) - f.z1, y1: Math.max(p0.y, p1.y) - f.z0,
+      };
     }
     const b = p.sp.getLocalBounds();
     return {

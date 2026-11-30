@@ -18,9 +18,13 @@ export class ShopUi {
   private state: ShopState | null = null;
   private tab: 'buy' | 'sell' = 'buy';
   private pick = -1;
+  /** ドラッグして入れた箱の番号（-1 ならいちばん左の空き箱） */
+  private pickBox = -1;
   /** 入れている値段（描き直しても消えないように覚えておく） */
   private pickPrice = 50;
   private focusPrice = false;
+  private dragging = false;
+  private lastKey = '';
   private timer = 0;
 
   constructor(
@@ -39,7 +43,7 @@ export class ShopUi {
     conn?.onShop((s) => {
       this.state = s;
       if (s.msg) this.toast(s.msg);
-      if (s.ok && this.tab === 'sell') this.pick = -1;
+      if (s.ok && this.tab === 'sell') { this.pick = -1; this.pickBox = -1; }
       this.render();
     });
   }
@@ -47,6 +51,7 @@ export class ShopUi {
   private open() {
     if (!this.conn) return this.toast('ショップは、サーバーでみんなと遊ぶときに使えます');
     $('shopModal').hidden = false;
+    this.lastKey = '';
     this.conn.shop('view');
     this.render();
     clearInterval(this.timer);
@@ -63,10 +68,16 @@ export class ShopUi {
     clearInterval(this.timer);
   }
 
-  /** プレイヤーが変わったとき（コイン・倉庫）に描き直す。値段を打っている間は描き直さない（打った数が消えるので） */
+  private renderKey(p: Player | undefined): string {
+    return JSON.stringify([this.tab, this.pick, this.pickBox, p?.coins ?? 0, p?.storage ?? [], this.state]);
+  }
+
+  /** プレイヤーが変わったとき（コイン・倉庫）に描き直す。中身が変わっていなければボタンを作り直さない（クリックが空振りしないように） */
   refresh() {
-    if ($('shopModal').hidden) return;
+    if ($('shopModal').hidden || this.dragging) return;
     if (document.activeElement instanceof HTMLInputElement && $('shopModal').contains(document.activeElement)) return;
+    const key = this.renderKey(this.player());
+    if (key === this.lastKey) return;
     this.render();
   }
 
@@ -98,6 +109,7 @@ export class ShopUi {
   private render() {
     const p = this.player();
     const s = this.state;
+    this.lastKey = this.renderKey(p);
     $('shopTabBuy').classList.toggle('on', this.tab === 'buy');
     $('shopTabSell').classList.toggle('on', this.tab === 'sell');
     $('shopBuyPane').hidden = this.tab !== 'buy';
@@ -127,6 +139,7 @@ export class ShopUi {
     const boxes = $('shopBoxes');
     boxes.replaceChildren();
     const mine = s?.mine ?? [];
+    const draftBox = this.pickBox >= mine.length && this.pickBox < SHOP_MAX_LISTINGS ? this.pickBox : mine.length;
     for (let i = 0; i < SHOP_MAX_LISTINGS; i++) {
       const o = mine[i];
       const box = document.createElement('div');
@@ -148,11 +161,12 @@ export class ShopUi {
         b.textContent = 'とりけす';
         b.onclick = () => { b.disabled = true; this.conn?.shop('cancel', { id: o.id }); };
         box.append(im, name, price, b);
-      } else if (this.pick >= 0 && i === mine.length) {
+      } else if (this.pick >= 0 && i === draftBox) {
         // ドラッグして入れた物: 値段を決めて出品
         const k = p?.storage[this.pick];
         if (k === null || k === undefined) {
           this.pick = -1;
+          this.pickBox = -1;
         } else {
           const im = document.createElement('img');
           im.className = 'it';
@@ -180,7 +194,7 @@ export class ShopUi {
           no.type = 'button';
           no.className = 'btn btn-small btn-sub';
           no.textContent = 'やめる';
-          no.onclick = () => { this.pick = -1; this.render(); };
+          no.onclick = () => { this.pick = -1; this.pickBox = -1; this.render(); };
           box.append(im, name, row, ok, no);
           box.className = 'shop-box';
           // 入れた直後だけ値段の欄にカーソルを置く（描き直すたびに選び直さない）
@@ -230,7 +244,7 @@ export class ShopUi {
     };
     const move = (ev: PointerEvent) => {
       if (!moved && Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 5) return;
-      if (!moved) { moved = true; document.body.appendChild(ghost); el.classList.add('dragging'); }
+      if (!moved) { moved = true; this.dragging = true; document.body.appendChild(ghost); el.classList.add('dragging'); }
       ghost.style.left = `${ev.clientX}px`;
       ghost.style.top = `${ev.clientY}px`;
       const t = target(ev.clientX, ev.clientY);
@@ -240,15 +254,17 @@ export class ShopUi {
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
       window.removeEventListener('pointercancel', up);
+      this.dragging = false;
       hover?.classList.remove('drop-hover');
       el.classList.remove('dragging');
       ghost.remove();
-      if (ev.type !== 'pointerup') return;
+      if (ev.type !== 'pointerup') { this.refresh(); return; }
       // ドラッグせずにタップしたときも、空いている箱に入れる
       const t = moved ? target(ev.clientX, ev.clientY) : null;
-      if (moved && !t) return;
-      if (full) return this.toast(`出品できるのは ${SHOP_MAX_LISTINGS} 個までです`);
+      if (moved && !t) { this.refresh(); return; }
+      if (full) { this.refresh(); return this.toast(`出品できるのは ${SHOP_MAX_LISTINGS} 個までです`); }
       this.pick = slot;
+      this.pickBox = t ? Number(t.dataset.box) : (this.state?.mine.length ?? 0);
       this.focusPrice = true;
       this.render();
     };

@@ -137,13 +137,13 @@ export class Board {
     });
     if (!Number.isFinite(x0)) return;
     const sw = this.app.screen.width; const sh = this.app.screen.height;
-    // 盤面の絵は注文の列の右から始まり、画面の右はしより先まで広がっているので、見えている所のまん中に置く
-    const r = this.app.canvas.getBoundingClientRect();
-    const left = 0;
-    const vw = Math.max(200, Math.min(sw, innerWidth - r.left));
-    const s = Math.min(1, (vw * 0.85) / ((x1 - x0) * CELL), (sh * 0.8) / ((y1 - y0) * CELL));
+    const s = Math.min(1, (sw * 0.85) / ((x1 - x0) * CELL), (sh * 0.8) / ((y1 - y0) * CELL));
     this.cam.scale.set(s);
-    this.cam.position.set(left + vw / 2 - ((x0 + x1) / 2) * CELL * s, sh / 2 - ((y0 + y1) / 2) * CELL * s);
+    this.cam.position.set(sw / 2 - ((x0 + x1) / 2) * CELL * s, sh / 2 - ((y0 + y1) / 2) * CELL * s);
+    this.clampCam();
+  }
+
+  onResize() {
     this.clampCam();
   }
 
@@ -171,7 +171,7 @@ export class Board {
     this.clampCam();
   }
 
-  /** 盤面が画面の外へ行きすぎないようにする */
+  /** 盤面が画面の外へ行きすぎないようにする（どの区画も画面のまん中まで持ってこられる範囲にする） */
   private clampCam() {
     const s = this.cam.scale.x;
     // 遊べる範囲（左下の 20×25マス）の中だけ映す
@@ -180,17 +180,11 @@ export class Board {
     const oy = PLAY_Y0 * CELL * s;
     const sw = this.app.screen.width;
     const sh = this.app.screen.height;
-    // はしの区画も画面のまん中に持ってこられるよう、画面の半分まではみ出してよい
-    const mx = Math.max(200, sw / 2);
-    const my = Math.max(200, sh / 2);
-    const m = Math.min(mx, my);
-    this.cam.x = Math.min(mx, Math.max(sw - mw - mx, this.cam.x));
-    this.cam.y = Math.min(my - oy, Math.max(sh - mh - my - oy, this.cam.y));
-    // 遊べる範囲が画面より小さいときは、はみ出さないようにする（とても小さいときは真ん中）
-    if (mw + m * 2 < sw) this.cam.x = (sw - mw) / 2;
-    else if (mw <= sw) this.cam.x = Math.min(sw - mw, Math.max(0, this.cam.x));
-    if (mh + m * 2 < sh) this.cam.y = (sh - mh) / 2 - oy;
-    else if (mh <= sh) this.cam.y = Math.min(sh - mh - oy, Math.max(-oy, this.cam.y));
+    // 左端〜右端・上端〜下端のどこでも画面のまん中まで動かせるようにする
+    const halfW = sw / 2;
+    const halfH = sh / 2;
+    this.cam.x = Math.min(halfW, Math.max(halfW - mw, this.cam.x));
+    this.cam.y = Math.min(halfH - oy, Math.max(halfH - oy - mh, this.cam.y));
   }
 
   // ---------- 地面 ----------

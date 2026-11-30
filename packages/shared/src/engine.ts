@@ -33,10 +33,9 @@ export function blockInPlay(idx: number): boolean {
   return bx < PLAY_BLOCKS_X && up < PLAY_BLOCKS_Y && idx >= 0 && idx < BLOCKS_X * BLOCKS_Y;
 }
 /**
- * 区画の数がもとの 400 から減った分、シャッターの難しさの上がり方を早める。
- * 400 ÷ 区画の数 倍で前と同じ。少しやさしく、その 4分の3
+ * 区画の数がもとの 400 から 20 に減った分、シャッターの必要数の増え方を少し早める（急になりすぎないペース）
  */
-const SHUTTER_PACE = (0.75 * (BLOCKS_X * BLOCKS_Y)) / (PLAY_BLOCKS_X * PLAY_BLOCKS_Y);
+const SHUTTER_PACE = 5;
 
 export type Item = {
   id: number;
@@ -403,6 +402,7 @@ function earlyBread(n: number): number[] {
 export const UPDATE_GIFTS: { id: string; gems: number; text: string }[] = [
   { id: 'update-2026-11-30', gems: 50, text: 'アップデートのお礼に、ジェムを50プレゼント！ スタミナ回復や発生器の満タンに使ってね' },
   { id: 'apology-2026-12-01', gems: 50, text: '魚の骨の絵・盤面の位置・ショップの値段が直らなくてごめんね。おわびに、ジェムを50プレゼント！' },
+  { id: 'apology-2026-12-01-2', gems: 50, text: 'ショップの出品ボタンや盤面の位置・シャッターなどの不具合でごめんね！ おわびに、ジェムを50プレゼント！' },
 ];
 
 /** 日が変わっていたら（日本時間の夜0時）、日ごとの記録を戻す */
@@ -760,7 +760,7 @@ export function worldLevel(world: World): number {
 
 function openCount(world: World) {
   let n = 0;
-  for (const b of world.blocks) n += b;
+  for (let i = 0; i < world.blocks.length; i++) if (world.blocks[i] && blockInPlay(i)) n++;
   return n;
 }
 
@@ -789,14 +789,15 @@ export function frontierBlocks(blocks: Uint8Array, taken: Set<number>): number[]
  */
 export function shutterNeed(level: number, opened: number, rng: Rng, avoid: Set<number> = new Set()): { kind: number; count: number } {
   let kind: number;
-  // 区画が99枚になったので、開いた数を SHUTTER_PACE 倍にして、最後のシャッターの難しさを前に近づける
   const pace = 1 + (opened - 1) * SHUTTER_PACE;
   if (opened <= 1) {
     kind = kindOf('bread', 2);
   } else {
     const chains = unlockedChains(level);
-    const maxT = Math.min(7, 2 + Math.floor(level / 3) + Math.floor(pace / 15));
-    const minT = Math.max(2, Math.min(maxT, 2 + Math.floor(pace / 25)));
+    // そのレベルでお客さんの注文に出る最大段階をこえない（注文に出ず一生進まないシャッターを作らない）
+    const orderMax = Math.min(7, 3 + Math.floor(level / 3));
+    const maxT = Math.min(orderMax, 2 + Math.floor(level / 3) + Math.floor((opened - 1) / 3));
+    const minT = Math.max(2, Math.min(maxT, 2 + Math.floor((opened - 1) / 5)));
     const pick = () => {
       const chain = chains[Math.floor(rng() * chains.length)] ?? 'bread';
       const tier = Math.min(minT + Math.floor(rng() * rng() * (maxT - minT + 1)), maxTierOfKind(kindOf(chain, 1)));

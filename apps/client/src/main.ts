@@ -39,6 +39,8 @@ function markNotice(pid: string, id: string) {
 }
 
 async function boot(conn: Conn, opts?: { previewMode?: boolean }) {
+  // 左の注文の列のぶんの幅を先に決めてから盤面を作る（あとから変えると盤面の横幅がズレたままになる）
+  document.body.classList.add('in-game');
   const app = new Application();
   await app.init({
     // 盤面は右の 5/6（左の 1/6 は注文の列）
@@ -53,6 +55,10 @@ async function boot(conn: Conn, opts?: { previewMode?: boolean }) {
   const manifest = await loadManifest();
   const tex = await loadTextures(app, manifest);
   const board = new Board(app, tex, conn, conn.me);
+  new ResizeObserver(() => {
+    app.resize();
+    board.onResize();
+  }).observe($('stage'));
   setTimeout(() => void preloadStoryAssets(), 3000);
   // ストーリー画面を開いている間は、後ろの盤面を描かない（重くなるので）
   new MutationObserver(() => {

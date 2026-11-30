@@ -2,8 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeOrder, storyEnergy, blockInPlay, START_BLOCK, frontierBlocks, SECOND_ITEM_TIER, producedChains, secondItemChance,
-  CHAPTERS, ENERGY_MAX, GEN_WORK_TIER, LEVEL_UP_ENERGY, addPlayer, apply, applyOps, canOrder, cellAt, cloneWorld, createWorld, emptyWorld,
-  chainOfKind, fromJson, halfEnergy, isGeneratorKind, kindOf, maxCharges, maxTierOfKind, mulberry32, ownedGeneratorKeys, toJson, xpToNext,
+  CHAPTERS, ENERGY_MAX, GEN_WORK_TIER, LEVEL_UP_ENERGY, UPDATE_GIFTS, addPlayer, apply, applyOps, canOrder, cellAt, cloneWorld, createCommons, createWorld, emptyWorld, ensureCommonOrders,
+  chainOfKind, fromJson, halfEnergy, isGeneratorKind, kindOf, maxCharges, maxTierOfKind, mulberry32, ownedGeneratorKeys, shutterNeed, toJson, xpToNext,
 } from '../src/index.ts';
 import type { Item, World } from '../src/index.ts';
 
@@ -178,4 +178,32 @@ test('今シャッターに出ている品は、注文の組の中に必ず1つ�
     const kinds = new Set(w.worldOrders.flatMap((o) => o.needs.map((n) => n.kind)));
     assert.ok(p.orders.some((o) => o.needs.some((n) => kinds.has(n.kind))), `seed ${seed}`);
   }
+});
+
+test('シャッターは今のレベルで注文に出る段階をこえず、マルチでも品がかぶりにくい', () => {
+  const r = mulberry32(12);
+  for (const level of [1, 3, 5, 8, 12, 20]) {
+    const w = setup();
+    const p = w.players.get('a')!;
+    p.level = level;
+    for (let opened = 1; opened <= 19; opened++) {
+      const { kind } = shutterNeed(level, opened, r);
+      assert.ok(canOrder(p, kind), `Lv${level} opened=${opened} kind=${kind}`);
+    }
+  }
+  // マルチでも開いた区画のとなりのシャッターがなるべく違う品を待つ
+  const c = createCommons([START_BLOCK + 1, START_BLOCK - 20]);
+  ensureCommonOrders(c, 12, mulberry32(9));
+  const kinds = c.orders.map((o) => o.needs[0]!.kind);
+  assert.equal(new Set(kinds).size, kinds.length);
+});
+
+test('おわびジェム（50）が参加時に1回だけ配られる', () => {
+  const w = setup();
+  const p = w.players.get('a')!;
+  assert.ok(UPDATE_GIFTS.some((g) => g.id === 'apology-2026-12-01-2' && g.gems === 50));
+  assert.ok((p.grants ?? []).includes('apology-2026-12-01-2'));
+  const gemsBefore = p.gems;
+  addPlayer(w, 'a', 'Aさん', T0 + 1000);
+  assert.equal(p.gems, gemsBefore);
 });

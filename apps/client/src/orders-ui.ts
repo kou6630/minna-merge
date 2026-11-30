@@ -121,9 +121,8 @@ export class OrdersUi {
     };
     const stop = () => { speed = 0; };
     window.addEventListener('pointermove', (e) => {
-      // アイテムを運んでいるときだけ（盤面を動かしているときはスクロールしない）
+      // アイテムを運んでいるときだけ（盤面や注文一覧をスクロールしているときは動かない）
       if (!e.buttons || !document.body.classList.contains('item-dragging')) return stop();
-      if (e.target === box || box.contains(e.target as Node)) return stop();
       const r = box.getBoundingClientRect();
       if (e.clientX < r.left || e.clientX > r.right) return stop();
       const edge = 48;
