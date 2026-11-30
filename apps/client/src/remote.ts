@@ -102,6 +102,15 @@ const PREDICT = new Set(['grab', 'drop', 'release', 'store']);
 const noRng = () => 0.5;
 
 export class RemoteServer implements Conn {
+  /** みんなのショップ */
+  private shopListener?: (s: Extract<S2C, { t: 'shop' }>) => void;
+  shop(op: 'view' | 'put' | 'cancel' | 'buy', o: { slot?: number; price?: number; id?: number } = {}) {
+    this.raw({ t: 'shop', op, ...o });
+  }
+  onShop(l: (s: Extract<S2C, { t: 'shop' }>) => void) {
+    this.shopListener = l;
+  }
+
   readonly me: string;
   readonly info: ServerInfo;
   online: string[] = [];
@@ -262,6 +271,9 @@ export class RemoteServer implements Conn {
         break;
       case 'welcome':
         this.useWelcome(m, false);
+        break;
+      case 'shop':
+        this.shopListener?.(m);
         break;
       case 'pong': {
         const rtt = Date.now() - m.at;

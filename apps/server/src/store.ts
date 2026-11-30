@@ -14,7 +14,10 @@ export type Account = {
 };
 
 /** v2: 1人1枚の盤面（プレイヤー id → 盤面）と、みんなのシャッター（commons）。v1（みんなで1枚）は読まない */
-export type SaveData = { v: 2; worlds: Record<string, WorldJson>; commons?: CommonsJson; accounts: Account[] } | { v: 1; world: WorldJson; accounts: Account[] };
+/** ショップの出品 */
+export type Listing = { id: number; seller: string; kind: number; price: number; at: number };
+
+export type SaveData = { v: 2; worlds: Record<string, WorldJson>; commons?: CommonsJson; accounts: Account[]; shop?: Listing[]; nextShopId?: number } | { v: 1; world: WorldJson; accounts: Account[] };
 
 /**
  * セーブを読む。こわれていたら、書きかけの一時ファイル（.tmp）を試す。

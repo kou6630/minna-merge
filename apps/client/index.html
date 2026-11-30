@@ -72,6 +72,10 @@
         <b>商店街</b>
         <span id="storyBadge" class="story-badge" hidden>!</span>
       </button>
+      <button id="shopBtn" class="pill shop-entry" type="button" title="みんなのショップ" hidden>
+        <img src="assets/ui/shop.png" alt="" class="ic" />
+        <b>ショップ</b>
+      </button>
       <div id="onlinePill" class="pill online" hidden><span class="dot"></span><b id="online">1</b><small>人</small></div>
     </div>
 
@@ -170,6 +174,36 @@
         </button>
         <p id="gemNote" class="gem-note">ジェムはストーリーをクリアするともらえる</p>
         <button id="gemClose" class="btn btn-sub" type="button">とじる</button>
+      </div>
+    </div>
+
+    <div id="shopModal" class="modal" hidden>
+      <div class="modal-card shop-card-box" role="dialog" aria-modal="true" aria-labelledby="shopTitle">
+        <div class="shop-head">
+          <img src="assets/ui/shop.png" alt="" />
+          <b id="shopTitle">みんなのショップ</b>
+          <span class="shop-coins"><img src="assets/ui/coin.png" alt="コイン" /><b id="shopCoins">0</b></span>
+          <button id="shopClose" class="icon-btn book-close" type="button" title="閉じる">×</button>
+        </div>
+        <div class="shop-tabs">
+          <button id="shopTabBuy" class="shop-tab on" type="button">買う</button>
+          <button id="shopTabSell" class="shop-tab" type="button">出品する</button>
+        </div>
+        <div id="shopBuyPane">
+          <p class="shop-note">ほかの人が出品した物が10個並びます。<span id="shopClock"></span></p>
+          <div id="shopOffers" class="shop-grid"></div>
+        </div>
+        <div id="shopSellPane" hidden>
+          <p class="shop-note">出品中 <b id="shopMineCount">0 / 5</b>。売れたらコインが入ります。とりけすと受け取り枠に戻ります</p>
+          <div id="shopMine" class="shop-grid"></div>
+          <p class="shop-note">倉庫の物を選んで、値段（1〜300コイン）を決めて出品</p>
+          <div id="shopStore" class="shop-store"></div>
+          <div class="shop-put">
+            <span id="shopPick">倉庫の物を選んでください</span>
+            <label><img src="assets/ui/coin.png" alt="コイン" /><input id="shopPrice" type="number" min="1" max="300" step="1" value="50" inputmode="numeric" /></label>
+            <button id="shopPut" class="btn btn-small" type="button" disabled>出品する</button>
+          </div>
+        </div>
       </div>
     </div>
 

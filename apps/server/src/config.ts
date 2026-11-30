@@ -42,17 +42,16 @@ export async function loadConfig(path: string): Promise<Config> {
       gistId: c.gistId,
       ownerKey: c.ownerKey,
     };
-    if (!full.password) throw new Error(`${path} の password（合言葉）が空です`);
     return full;
   }
 
   let serverName = process.env.MINNA_SERVER_NAME ?? '';
   let password = process.env.MINNA_PASSWORD ?? '';
-  if (process.stdin.isTTY && (!serverName || !password)) {
+  // 合言葉はもう使わない（アカウント制: 一人ひとりが自分のパスワードで入る）。聞くのはサーバーの名前だけ
+  if (process.stdin.isTTY && !serverName) {
     console.log('はじめての起動です。サーバーの設定をします。');
     const rl = createInterface({ input: process.stdin, output: process.stdout });
-    serverName = serverName || (await rl.question(`サーバーの名前（Enterで「${DEFAULTS.serverName}」）: `)).trim();
-    while (!password) password = (await rl.question('合言葉（友達に教えるパスワード）: ')).trim();
+    serverName = (await rl.question(`サーバーの名前（Enterで「${DEFAULTS.serverName}」）: `)).trim();
     rl.close();
   }
   if (!password) password = String(1000 + (randomBytes(2).readUInt16BE() % 9000));
@@ -65,6 +64,6 @@ export async function loadConfig(path: string): Promise<Config> {
     pagesUrl: DEFAULTS.pagesUrl,
   };
   saveConfig(path, cfg);
-  console.log(`${path} を作りました。合言葉: ${cfg.password}`);
+  console.log(`${path} を作りました`);
   return cfg;
 }

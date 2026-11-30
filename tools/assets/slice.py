@@ -710,6 +710,12 @@ def main():
                 (OUT / "ui").mkdir(parents=True, exist_ok=True)
                 fit(pieces[0], 160).save(OUT / "ui" / "gift50.png", optimize=True)
                 manifest["icons"]["gift50"] = "assets/ui/gift50.png"
+            elif name == "ui-shop":
+                a = np.asarray(Image.open(path).convert("RGB"))
+                pieces = [cutout(a)]
+                (OUT / "ui").mkdir(parents=True, exist_ok=True)
+                fit(pieces[0], 128).save(OUT / "ui" / "shop.png", optimize=True)
+                manifest["icons"]["shop"] = "assets/ui/shop.png"
             elif name == "ui-gem":
                 a = np.asarray(Image.open(path).convert("RGB"))
                 pieces = [cutout(a)]

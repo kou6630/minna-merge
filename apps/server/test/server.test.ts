@@ -528,3 +528,74 @@ test('光るカーソル: クールダウンは人ごと。A と B がぶつか�
   c.close();
   await room.stop();
 });
+
+test('みんなのショップ: 倉庫から出品（5個まで・1〜300コイン）、ほかの人が買うとコインが入り、品は受け取り枠へ。自分の出品は並ばない', async () => {
+  const { room, port } = await startRoom();
+  const a = new Bot(port);
+  const b = new Bot(port);
+  const ja = await a.join('売る人');
+  const jb = await b.join('買う人');
+  const pa = room.worlds.get(ja.playerId)!.players.get(ja.playerId)!;
+  const pb = room.worlds.get(jb.playerId)!.players.get(jb.playerId)!;
+  const bread3 = kindOf('bread', 3);
+  pa.storage[0] = bread3;
+  const shopMsg = async (bot: Bot) => (await bot.waitFor((m) => m.t === 'shop')) as Extract<S2C, { t: 'shop' }>;
+  // 値段が範囲の外・空の枠は断る
+  a.send({ t: 'shop', op: 'put', slot: 0, price: 301 });
+  assert.equal((await shopMsg(a)).ok, false);
+  a.send({ t: 'shop', op: 'put', slot: 1, price: 10 });
+  assert.equal((await shopMsg(a)).ok, false);
+  a.send({ t: 'shop', op: 'put', slot: 0, price: 120 });
+  const put = await shopMsg(a);
+  assert.ok(put.ok && put.mine.length === 1 && put.offers.length === 0);
+  assert.equal(pa.storage[0], null);
+  // 買う人には並ぶ。コインが足りないと買えない
+  b.send({ t: 'shop', op: 'view' });
+  const view = await shopMsg(b);
+  assert.equal(view.offers.length, 1);
+  const id = view.offers[0]!.id;
+  pb.coins = 50;
+  b.send({ t: 'shop', op: 'buy', id });
+  assert.equal((await shopMsg(b)).ok, false);
+  pb.coins = 200;
+  const coinsA = pa.coins;
+  b.send({ t: 'shop', op: 'buy', id });
+  const bought = await shopMsg(b);
+  assert.ok(bought.ok && bought.offers.length === 0);
+  assert.equal(pb.coins, 80);
+  assert.ok(pb.inbox.includes(bread3));
+  assert.equal(pa.coins, coinsA + 120);
+  await a.waitFor((m) => m.t === 'batch' && m.events.some((e) => e.t === 'shopSold' && e.price === 120));
+  // 5個まで
+  for (let i = 0; i < 6; i++) pa.storage[i] = bread3;
+  for (let i = 0; i < 5; i++) { a.send({ t: 'shop', op: 'put', slot: i, price: 1 }); assert.ok((await shopMsg(a)).ok); }
+  a.send({ t: 'shop', op: 'put', slot: 5, price: 1 });
+  assert.equal((await shopMsg(a)).ok, false);
+  // とりけすと受け取り枠に戻る
+  const before = pa.inbox.length;
+  a.send({ t: 'shop', op: 'cancel', id: room.shop.find((l) => l.seller === ja.playerId)!.id });
+  assert.ok((await shopMsg(a)).ok);
+  assert.equal(pa.inbox.length, before + 1);
+  a.close();
+  b.close();
+  await room.stop();
+});
+
+test('パスワードをまだ決めていない人は、参加証では入れない（名前とパスワードの画面になる）', async () => {
+  const { room, port } = await startRoom();
+  const a = new Bot(port);
+  const { token } = await a.join('むかしの人');
+  a.close();
+  const acc = room.accounts.find((x) => x.name === 'むかしの人')!;
+  delete acc.passHash;
+  delete acc.passSalt;
+  const b = new Bot(port);
+  await b.ready;
+  b.send({ t: 'hello', protocol: PROTOCOL });
+  await b.waitFor((m) => m.t === 'server');
+  b.send({ t: 'resume', token });
+  const d = await b.waitFor((m) => m.t === 'denied');
+  assert.equal(d.t === 'denied' && d.reason, 'token');
+  b.close();
+  await room.stop();
+});

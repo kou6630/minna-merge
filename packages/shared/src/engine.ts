@@ -176,6 +176,8 @@ export type GameEvent =
   /** ジェムを使った。what: energy = スタミナ回復 / gen = 発生器をすぐ満タン（gen はその発生器の id） */
   | { t: 'gemUse'; player: string; what: 'energy' | 'gen'; gems: number; energy?: number; gen?: number }
   | { t: 'dailyEnergy'; player: string; energy: number }
+  /** 自分がショップに出した物が売れた（コインはもう入っている） */
+  | { t: 'shopSold'; player: string; kind: number; price: number; buyer: string }
   /** みんなのシャッターに1個納品した（ほかの参加者にも届く）。have / count はそのあとの数 */
   | { t: 'shutterGive'; player: string; name: string; order: number; block: number; kind: number; have: number; count: number };
 

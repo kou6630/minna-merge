@@ -5,14 +5,14 @@ import { createServer } from 'node:http';
 import type { IncomingMessage, Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { WebSocketServer, WebSocket } from 'ws';
-import { passwordOk,
+import { SHOP_MAX_LISTINGS, SHOP_PRICE_MIN, SHOP_PRICE_MAX, SHOP_VIEW_COUNT, SHOP_REFRESH_MS, isGeneratorKind, isGiftKind, itemName, passwordOk,
   DENIED_TEXT, ENERGY_MAX, GLOW_COOLDOWN_MS, GLOW_ENERGY, GLOW_HIT_R, PROTOCOL, W, H, WORLD_ORDER_BONUS, addPlayer, syncEnergy, apply, createWorld, defaultStory, expireHolds, extendHold, fromJson,
   commonsFromJson, commonsToJson, copyWorldOrder, createCommons, ensureCommonOrders, isOrderFull, mulberry32, parseAction, seeWorld, syncWorldToCommons, toJson,
 } from '@minna/shared';
-import type { Batch, C2S, Commons, CursorInfo, DeniedReason, GameEvent, Op, Player, RejectReason, S2C, World, WorldOrder } from '@minna/shared';
+import type { ShopOffer, Batch, C2S, Commons, CursorInfo, DeniedReason, GameEvent, Op, Player, RejectReason, S2C, World, WorldOrder } from '@minna/shared';
 import type { Config } from './config.ts';
 import { readSave, writeSave } from './store.ts';
-import type { Account } from './store.ts';
+import type { Account, Listing } from './store.ts';
 import { scryptSync } from 'node:crypto';
 
 const FLUSH_MS = 50;
@@ -74,6 +74,9 @@ export class Room {
   /** みんなのシャッター（開けた区画と、今出ている依頼） */
   commons: Commons;
   accounts: Account[];
+  /** みんなのショップの出品 */
+  shop: Listing[] = [];
+  private nextShopId = 1;
   private rng = mulberry32((Math.random() * 2 ** 32) >>> 0);
   private clients = new Set<Client>();
   private http: Server;
@@ -102,6 +105,10 @@ export class Room {
     this.log = log;
     const saved = readSave(savePath, log);
     this.accounts = saved?.accounts ?? [];
+    if (saved?.v === 2) {
+      this.shop = saved.shop ?? [];
+      this.nextShopId = saved.nextShopId ?? (Math.max(0, ...this.shop.map((l) => l.id)) + 1);
+    }
     // 古いセーブ（みんなで1枚の盤面）は読まず、盤面は1人ずつ作り直す
     if (saved?.v === 2) {
       for (const [pid, j] of Object.entries(saved.worlds)) {
@@ -161,7 +168,7 @@ export class Room {
     const worlds: Record<string, ReturnType<typeof toJson>> = {};
     for (const [pid, w] of this.worlds) worlds[pid] = toJson(w);
     try {
-      writeSave(this.savePath, { v: 2, worlds, commons: commonsToJson(this.commons), accounts: this.accounts });
+      writeSave(this.savePath, { v: 2, worlds, commons: commonsToJson(this.commons), accounts: this.accounts, shop: this.shop, nextShopId: this.nextShopId });
       this.dirty = false;
     } catch (e) {
       // 書けなかった（ほかのアプリがファイルを開いているなど）: 止めずに、次の保存でもう一度
@@ -287,6 +294,9 @@ export class Room {
         return this.cursor(c, m.x, m.y, m.d);
       case 'act':
         return this.act(c, m.s, m.a);
+      case 'shop':
+        if (c.playerId) this.shopMsg(c, c.playerId, m);
+        return;
     }
   }
 
@@ -347,10 +357,89 @@ export class Room {
     return this.accounts.map((a) => `${a.name}${a.passHash ? '' : '（パスワードまだ）'}`);
   }
 
+  // ---------- みんなのショップ ----------
+
+  /** pid に見せる、買える物（自分の以外から、20分ごとに入れかわる 10 個） */
+  private shopOffers(pid: string, now: number): ShopOffer[] {
+    const slot = Math.floor(now / SHOP_REFRESH_MS);
+    const others = this.shop.filter((l) => l.seller !== pid).sort((a, b) => a.id - b.id);
+    // 人と時間で決まる並び（20分のあいだは同じ並び。売れた物はぬける）
+    const seed = [...`${pid}:${slot}`].reduce((h, ch) => (Math.imul(h, 31) + ch.charCodeAt(0)) | 0, 7);
+    const rng = mulberry32(seed);
+    const keyed = others.map((l) => ({ l, k: rng() }));
+    keyed.sort((a, b) => a.k - b.k);
+    return keyed.slice(0, SHOP_VIEW_COUNT).map(({ l }) => this.offer(l));
+  }
+
+  private offer(l: Listing): ShopOffer {
+    return { id: l.id, seller: l.seller, sellerName: this.accounts.find((a) => a.playerId === l.seller)?.name ?? '？', kind: l.kind, price: l.price };
+  }
+
+  private sendShop(c: Client, pid: string, ok?: boolean, msg?: string) {
+    const now = Date.now();
+    this.send(c, {
+      t: 'shop', offers: this.shopOffers(pid, now), mine: this.shop.filter((l) => l.seller === pid).map((l) => this.offer(l)),
+      refreshAt: (Math.floor(now / SHOP_REFRESH_MS) + 1) * SHOP_REFRESH_MS, ok, msg,
+    });
+  }
+
+  private shopMsg(c: Client, pid: string, m: Extract<C2S, { t: 'shop' }>) {
+    const p = this.player(pid);
+    if (!p) return;
+    const now = Date.now();
+    const fail = (msg: string) => this.sendShop(c, pid, false, msg);
+    if (m.op === 'view') return this.sendShop(c, pid);
+    if (m.op === 'put') {
+      const slot = m.slot; const price = m.price;
+      if (!Number.isInteger(slot) || slot! < 0 || slot! >= p.storage.length) return fail('出品する物を倉庫から選んでください');
+      if (!Number.isInteger(price) || price! < SHOP_PRICE_MIN || price! > SHOP_PRICE_MAX) return fail(`値段は ${SHOP_PRICE_MIN}〜${SHOP_PRICE_MAX} コインにしてください`);
+      const kind = p.storage[slot!];
+      if (kind === null || kind === undefined) return fail('その倉庫の枠は空です');
+      if (isGeneratorKind(kind) || isGiftKind(kind)) return fail('発生器とプレゼント箱は出品できません');
+      if (this.shop.filter((l) => l.seller === pid).length >= SHOP_MAX_LISTINGS) return fail(`出品できるのは ${SHOP_MAX_LISTINGS} 個までです`);
+      p.storage[slot!] = null;
+      if (p.storageMeta && slot! < p.storageMeta.length) p.storageMeta[slot!] = null;
+      this.shop.push({ id: this.nextShopId++, seller: pid, kind, price: price!, at: now });
+      this.queue(pid, [], [], [pid]);
+      this.dirty = true;
+      this.log(`出品: ${p.name} が ${itemName(kind)} を ${price} コインで`);
+      return this.sendShop(c, pid, true, `${itemName(kind)}を ${price} コインで出品しました`);
+    }
+    const l = this.shop.find((x) => x.id === m.id);
+    if (m.op === 'cancel') {
+      if (!l || l.seller !== pid) return fail('その出品はもうありません');
+      this.shop = this.shop.filter((x) => x !== l);
+      p.inbox.push(l.kind);
+      this.queue(pid, [], [], [pid]);
+      this.dirty = true;
+      return this.sendShop(c, pid, true, `${itemName(l.kind)}の出品をやめました。受け取り枠に戻しました`);
+    }
+    if (m.op === 'buy') {
+      if (!l) return fail('ほかの人が先に買いました');
+      if (l.seller === pid) return fail('自分の出品は買えません');
+      if (p.coins < l.price) return fail(`コインがあと ${l.price - p.coins} 足りません`);
+      p.coins -= l.price;
+      p.inbox.push(l.kind);
+      this.shop = this.shop.filter((x) => x !== l);
+      this.queue(pid, [], [], [pid]);
+      // 売った人にコインを入れて知らせる（いなくても、次に入ったときにはコインが増えている）
+      const s = this.player(l.seller);
+      if (s) {
+        s.coins += l.price;
+        this.queue(l.seller, [], [{ t: 'shopSold', player: l.seller, kind: l.kind, price: l.price, buyer: p.name }], [l.seller]);
+      }
+      this.dirty = true;
+      this.log(`ショップ: ${p.name} が ${itemName(l.kind)} を ${l.price} コインで買った`);
+      return this.sendShop(c, pid, true, `${itemName(l.kind)}を買いました。受け取り枠に入りました`);
+    }
+  }
+
   private resume(c: Client, token: string) {
     const h = sha(token);
     const acc = this.accounts.find((a) => a.tokenHashes.includes(h));
     if (!acc) return this.deny(c, 'token');
+    // パスワードをまだ決めていない人（合言葉だった頃からの人）は、名前とパスワードで入り直してもらう
+    if (!acc.passHash) return this.deny(c, 'token');
     this.attach(c, acc);
   }
 

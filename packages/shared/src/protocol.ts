@@ -13,7 +13,18 @@ export type C2S =
   /** カーソルの位置（マス単位）。d はドラッグ中のアイテム */
   | { t: 'cursor'; x: number; y: number; d?: number }
   | { t: 'resync' }
-  | { t: 'ping'; at: number };
+  | { t: 'ping'; at: number }
+  /** みんなのショップ: view = 並んでいる物を見る / put = 倉庫の slot の物を price コインで出品 / cancel・buy = 出品 id */
+  | { t: 'shop'; op: 'view' | 'put' | 'cancel' | 'buy'; slot?: number; price?: number; id?: number };
+
+/** ショップに並ぶ1品 */
+export type ShopOffer = { id: number; seller: string; sellerName: string; kind: number; price: number };
+/** 1人が出品できる数・値段の範囲・買う画面に並ぶ数・並びが入れかわる間かく */
+export const SHOP_MAX_LISTINGS = 5;
+export const SHOP_PRICE_MIN = 1;
+export const SHOP_PRICE_MAX = 300;
+export const SHOP_VIEW_COUNT = 10;
+export const SHOP_REFRESH_MS = 20 * 60_000;
 
 export type DeniedReason = 'protocol' | 'password' | 'token' | 'rate' | 'name' | 'weak' | 'bad';
 
@@ -46,7 +57,9 @@ export type S2C =
   | { t: 'joined'; playerId: string; token?: string }
   | { t: 'welcome'; now: number; world: WorldJson; online: string[] }
   | Batch
-  | { t: 'pong'; at: number; now: number };
+  | { t: 'pong'; at: number; now: number }
+  /** ショップの中身。offers = 買える物（自分の以外から最大10個、20分ごとに入れかわる）、mine = 自分の出品、msg = 結果の知らせ */
+  | { t: 'shop'; offers: ShopOffer[]; mine: ShopOffer[]; refreshAt: number; ok?: boolean; msg?: string };
 
 /** パスワードの決まり: 半角の英字と数字を両方入れて 5〜13 文字 */
 export const PASSWORD_RULE_TEXT = 'パスワードは、半角の英字と数字を両方入れて5〜13文字にしてください';

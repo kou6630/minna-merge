@@ -6,6 +6,8 @@ import type { GameEvent } from '@minna/shared';
 import { Board, CELL, playerColor } from './board.ts';
 import { preloadStoryAssets } from './story-iso.ts';
 import { Tutorial } from './tutorial.ts';
+import { ShopUi } from './shop-ui.ts';
+import { RemoteServer } from './remote.ts';
 import { loadManifest, loadTextures } from './assets.ts';
 import type { Conn } from './conn.ts';
 import { Hud } from './hud.ts';
@@ -190,6 +192,8 @@ async function boot(conn: Conn, opts?: { previewMode?: boolean }) {
   addEventListener('resize', placeUnderHud);
   placeUnderHud();
   let tutorial: Tutorial | undefined;
+  // みんなのショップ（サーバーでだけ使える）
+  const shop = new ShopUi(conn instanceof RemoteServer ? conn : null, () => conn.player, (k) => hud.img(k), (t) => hud.toast(t));
   const story = new StoryUi(conn, { previewMode: opts?.previewMode, onToast: (m) => hud.toast(m) });
   // ストーリーの会話・報酬の画面が出ている間は、レベルアップ画面を待たせて、そのあとに出す
   hud.holdLevelUps = () => story.busy();
@@ -250,6 +254,7 @@ async function boot(conn: Conn, opts?: { previewMode?: boolean }) {
       let delivery: Extract<GameEvent, { t: 'order' }> | undefined;
       for (const e of events) {
         if (e.t === 'levelup') hud.queueAward(e);
+        if (e.t === 'shopSold' && e.player === conn.me) hud.reina(`${e.buyer}さんが、ショップの${itemName(e.kind)}を${e.price}コインで買ってくれたよ！`, 8000);
         if (e.t === 'dailyEnergy' && e.player === conn.me) hud.reina(`スタミナが0になっちゃったね。今日だけ特別に、スタミナを${e.energy}プレゼント！ 夜0時になったら、またもらえるよ`, 9000);
         if (e.t === 'order' && e.player === conn.me) tutorial?.orderDone();
         if (e.t === 'sold') hud.showUndo(e.kind, e.coins);
@@ -338,6 +343,7 @@ async function boot(conn: Conn, opts?: { previewMode?: boolean }) {
         }
       }
       hud.update(conn.player);
+      shop.refresh();
       refreshOrders();
       story.onEvents(events, conn.player);
       hud.refresh(conn.world);

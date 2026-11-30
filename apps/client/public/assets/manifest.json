@@ -275,7 +275,8 @@
   "order": "assets/ui/order.png",
   "sell": "assets/ui/sell.png",
   "maxstar": "assets/ui/maxstar.png",
-  "gift50": "assets/ui/gift50.png"
+  "gift50": "assets/ui/gift50.png",
+  "shop": "assets/ui/shop.png"
  },
  "bg": {
   "ground": "assets/bg/ground.jpg",

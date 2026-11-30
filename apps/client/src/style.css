@@ -51,6 +51,31 @@ html, body {
 /* タイトル */
 .reina-note { position: fixed; z-index: 12; cursor: pointer; animation: reina-in 0.3s ease-out; }
 @keyframes reina-in { from { opacity: 0; margin-bottom: -12px; } }
+.shop-entry .ic { width: 26px; height: 26px; object-fit: contain; }
+.shop-card-box { width: min(640px, calc(100vw - 24px)); max-height: calc(100vh - 40px); overflow-y: auto; }
+.shop-head { display: flex; align-items: center; gap: 8px; font-size: 20px; }
+.shop-head > img { width: 40px; height: 40px; object-fit: contain; }
+.shop-head b { flex: 1; }
+.shop-coins { display: flex; align-items: center; gap: 4px; font-size: 16px; }
+.shop-coins img, .shop-price img, .shop-put img { width: 20px; height: 20px; object-fit: contain; }
+.shop-tabs { display: flex; gap: 6px; margin: 10px 0 6px; }
+.shop-tab { flex: 1; font: inherit; font-weight: 800; border: 2px solid var(--ink); border-radius: 12px; background: #fff; padding: 6px; cursor: pointer; opacity: 0.6; }
+.shop-tab.on { background: var(--accent, #ffcf5a); opacity: 1; }
+.shop-note { font-size: 13px; margin: 6px 0; }
+.shop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; min-height: 40px; font-size: 13px; }
+.shop-card { display: flex; flex-direction: column; align-items: center; gap: 2px; background: #fff8ec; border: 2px solid #c9a77c; border-radius: 12px; padding: 6px; text-align: center; }
+.shop-card > img { width: 56px; height: 56px; object-fit: contain; }
+.shop-card b { font-size: 12px; line-height: 1.2; }
+.shop-card small { font-size: 11px; opacity: 0.7; }
+.shop-price { display: flex; align-items: center; gap: 2px; font-weight: 800; }
+.shop-store { display: flex; flex-wrap: wrap; gap: 6px; font-size: 13px; }
+.shop-slot { width: 56px; height: 56px; border: 2px solid #c9a77c; border-radius: 10px; background: #fff8ec; padding: 2px; cursor: pointer; }
+.shop-slot img { width: 100%; height: 100%; object-fit: contain; }
+.shop-slot.on { border-color: var(--ink); box-shadow: 0 0 0 3px var(--accent, #ffcf5a); }
+.shop-put { display: flex; align-items: center; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.shop-put span { flex: 1; font-weight: 700; min-width: 120px; }
+.shop-put label { display: flex; align-items: center; gap: 4px; }
+.shop-put input { width: 80px; font: inherit; padding: 4px 6px; border: 2px solid var(--ink); border-radius: 8px; }
 .tut { position: fixed; inset: 0; z-index: 9; pointer-events: none; }
 .tut-dim { position: absolute; inset: 0; width: 100%; height: 100%; }
 .tut-ring { fill: none; stroke: #ffd34d; stroke-width: 4; animation: tut-ring 1.2s ease-in-out infinite; }
