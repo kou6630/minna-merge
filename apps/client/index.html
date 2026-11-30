@@ -34,13 +34,13 @@
       <form id="joinForm" class="modal-card join-card">
         <div class="join-title"><b id="joinServer"></b> に入る</div>
         <label class="field">なまえ<input id="joinName" maxlength="12" autocomplete="off" /></label>
-        <label class="field">合言葉<input id="joinPass" type="password" autocomplete="off" /></label>
+        <label class="field">パスワード<input id="joinPass" type="password" autocomplete="current-password" maxlength="13" placeholder="半角の英字と数字 5〜13文字" /></label>
         <p id="joinErr" class="join-err" hidden></p>
         <div class="join-btns">
           <button id="joinCancel" class="btn btn-sub" type="button">もどる</button>
           <button class="btn" type="submit">入る</button>
         </div>
-        <p class="join-note">2回目からは、選ぶだけで入れます</p>
+        <p class="join-note">はじめての名前なら、このパスワードで登録されます（半角の英字と数字を両方入れて5〜13文字）。前から遊んでいる人は、ここで決めたパスワードが次からのパスワードになります。忘れたらサーバーの持ち主に言ってください</p>
       </form>
     </div>
 

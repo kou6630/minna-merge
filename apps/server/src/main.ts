@@ -4,6 +4,7 @@ import { join, dirname, resolve } from 'node:path';
 import { existsSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { loadConfig, saveConfig } from './config.ts';
+import { createInterface } from 'node:readline';
 import { copyToClipboard, makeInterruptGuard } from './console.ts';
 import { ghReady, startTunnel, toWs, writeGist } from './publish.ts';
 import type { GistContent, Tunnel } from './publish.ts';
@@ -25,7 +26,9 @@ const port = await room.start();
 console.log('');
 console.log(`  みんなでマージ サーバー「${cfg.serverName}」を起動しました`);
 console.log(`  このPCから:   localhost:${port}`);
-console.log(`  合言葉:       ${cfg.password}`);
+console.log('  入り方:       名前と、自分で決めたパスワード（はじめての名前なら、そのまま登録）');
+console.log('  パスワードを忘れた人がいたら、この画面に  reset 名前  と打って Enter（次に入るときに決め直せる）');
+console.log('  登録している人の一覧は  list  と打って Enter');
 console.log('');
 console.log('  ★ この黒い画面を閉じると、サーバーが止まります（遊んでいる間は開いたままにしてください）');
 console.log('     止めるときは、Ctrl+C を2回続けて押すか、画面を閉じてください');
@@ -128,3 +131,19 @@ for (const sig of ['SIGINT', 'SIGBREAK'] as const) {
 }
 // 画面を閉じた・終了を頼まれたときは、すぐ保存して止める
 for (const sig of ['SIGTERM', 'SIGHUP'] as const) process.on(sig, () => void shutdown());
+
+// 黒い画面に打った命令（パスワードのリセットなど）
+const rl = createInterface({ input: process.stdin });
+// 入力を読んでいる間も、Ctrl+C はいつもどおり（2回で止める）
+rl.on('SIGINT', () => process.emit('SIGINT'));
+rl.on('line', (line) => {
+  const [cmd, ...rest] = line.trim().split(/\s+/);
+  const name = rest.join(' ');
+  if (cmd === 'reset' && name) {
+    log(room.resetPassword(name) ? `「${name}」のパスワードを消しました。次に入るときに、新しいパスワードを決められます` : `「${name}」という人はいません（list で一覧を見られます）`);
+  } else if (cmd === 'list') {
+    log(`登録している人: ${room.accountNames().join('、') || 'まだいません'}`);
+  } else if (cmd) {
+    log('使える命令:  reset 名前（パスワードを消す）／ list（登録している人の一覧）');
+  }
+});

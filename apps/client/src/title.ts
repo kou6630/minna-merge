@@ -1,4 +1,5 @@
 // タイトル画面: サーバーが起動しているか確かめ、起動していたら「はじめる」で入る
+import { PASSWORD_RULE_TEXT, passwordOk } from '@minna/shared';
 import type { ServerInfo } from '@minna/shared';
 import type { Conn } from './conn.ts';
 import { RemoteServer, probe } from './remote.ts';
@@ -315,6 +316,11 @@ export class Title {
     if (!name) {
       err.hidden = false;
       err.textContent = '名前を入れてください';
+      return;
+    }
+    if (!passwordOk(password)) {
+      err.hidden = false;
+      err.textContent = PASSWORD_RULE_TEXT;
       return;
     }
     const my = ++this.attempt;

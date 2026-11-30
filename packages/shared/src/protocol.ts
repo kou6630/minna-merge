@@ -15,7 +15,7 @@ export type C2S =
   | { t: 'resync' }
   | { t: 'ping'; at: number };
 
-export type DeniedReason = 'protocol' | 'password' | 'token' | 'rate' | 'name' | 'bad';
+export type DeniedReason = 'protocol' | 'password' | 'token' | 'rate' | 'name' | 'weak' | 'bad';
 
 export type ServerInfo = { id: string; name: string; online: number; protocol: number };
 
@@ -48,12 +48,19 @@ export type S2C =
   | Batch
   | { t: 'pong'; at: number; now: number };
 
+/** パスワードの決まり: 半角の英字と数字を両方入れて 5〜13 文字 */
+export const PASSWORD_RULE_TEXT = 'パスワードは、半角の英字と数字を両方入れて5〜13文字にしてください';
+export function passwordOk(pw: string): boolean {
+  return /^(?=.*[A-Za-z])(?=.*[0-9])[A-Za-z0-9]{5,13}$/.test(pw);
+}
+
 export const DENIED_TEXT: Record<DeniedReason, string> = {
   protocol: 'サーバーとゲームの版が合いません。サーバーを更新してください',
-  password: '合言葉がちがいます',
-  token: 'もう一度、名前と合言葉を入れてください',
+  password: 'パスワードがちがいます',
+  token: 'もう一度、名前とパスワードを入れてください',
   rate: '入力ミスが多すぎます。1分ほど待ってください',
   name: '名前は1〜12文字で入れてください',
+  weak: PASSWORD_RULE_TEXT,
   bad: 'うまく通信できませんでした',
 };
 

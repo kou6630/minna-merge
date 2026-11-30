@@ -5,7 +5,7 @@ import { createServer } from 'node:http';
 import type { IncomingMessage, Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { WebSocketServer, WebSocket } from 'ws';
-import {
+import { passwordOk,
   DENIED_TEXT, ENERGY_MAX, GLOW_COOLDOWN_MS, GLOW_ENERGY, GLOW_HIT_R, PROTOCOL, W, H, WORLD_ORDER_BONUS, addPlayer, syncEnergy, apply, createWorld, defaultStory, expireHolds, extendHold, fromJson,
   commonsFromJson, commonsToJson, copyWorldOrder, createCommons, ensureCommonOrders, isOrderFull, mulberry32, parseAction, seeWorld, syncWorldToCommons, toJson,
 } from '@minna/shared';
@@ -13,6 +13,7 @@ import type { Batch, C2S, Commons, CursorInfo, DeniedReason, GameEvent, Op, Play
 import type { Config } from './config.ts';
 import { readSave, writeSave } from './store.ts';
 import type { Account } from './store.ts';
+import { scryptSync } from 'node:crypto';
 
 const FLUSH_MS = 50;
 const SAVE_MS = 2000;
@@ -60,6 +61,11 @@ export function segDist(ax: number, ay: number, bx: number, by: number, px: numb
   const l2 = dx * dx + dy * dy;
   const t = l2 ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l2)) : 0;
   return Math.hypot(ax + dx * t - px, ay + dy * t - py);
+}
+
+/** パスワードのハッシュ（scrypt） */
+function hashPassword(pw: string, salt: string): string {
+  return scryptSync(pw, salt, 32).toString('hex');
 }
 
 export class Room {
@@ -291,24 +297,54 @@ export class Room {
     return list.length >= MAX_FAILS_PER_MIN;
   }
 
+  /**
+   * アカウント: 名前と自分のパスワードで入る。
+   * はじめての名前なら、そのパスワードで登録する。パスワードがまだ無い人（合言葉だった頃からの人・リセットされた人）は、
+   * ここで入れたパスワードが、その人のパスワードになる（盤面などのデータはそのまま）
+   */
   private join(c: Client, rawName: string, password: string) {
     if (this.tooManyFails(c.ip)) return this.deny(c, 'rate');
-    if (!safeEqual(password, this.cfg.password)) {
-      this.fails.get(c.ip)!.push(Date.now());
-      return this.deny(c, 'password');
-    }
     const name = rawName.trim();
     if (!name || [...name].length > 12) return this.deny(c, 'name');
-    // 同じ名前なら同じプレイヤーとして続きから（端末を変えたとき用）
     let acc = this.accounts.find((a) => a.name === name);
-    if (!acc) {
-      acc = { playerId: randomBytes(6).toString('hex'), name, tokenHashes: [] };
-      this.accounts.push(acc);
+    if (acc?.passHash) {
+      if (!safeEqual(hashPassword(password, acc.passSalt ?? ''), acc.passHash)) {
+        this.fails.get(c.ip)!.push(Date.now());
+        return this.deny(c, 'password');
+      }
+    } else {
+      if (!passwordOk(password)) return this.deny(c, 'weak');
+      if (!acc) {
+        acc = { playerId: randomBytes(6).toString('hex'), name, tokenHashes: [] };
+        this.accounts.push(acc);
+        this.log(`登録: ${name}`);
+      } else {
+        this.log(`パスワードを決めた: ${name}`);
+      }
+      acc.passSalt = randomBytes(16).toString('hex');
+      acc.passHash = hashPassword(password, acc.passSalt);
+      this.dirty = true;
     }
     const token = randomBytes(24).toString('base64url');
     acc.tokenHashes.push(sha(token));
     acc.tokenHashes = acc.tokenHashes.slice(-8);
     this.attach(c, acc, token);
+  }
+
+  /** パスワードを忘れた人: パスワードと、ほかの端末の参加証を消す。次に入るときに、新しいパスワードを決める */
+  resetPassword(rawName: string): boolean {
+    const acc = this.accounts.find((a) => a.name === rawName.trim());
+    if (!acc) return false;
+    delete acc.passHash;
+    delete acc.passSalt;
+    acc.tokenHashes = [];
+    this.dirty = true;
+    return true;
+  }
+
+  /** 登録している人の名前 */
+  accountNames(): string[] {
+    return this.accounts.map((a) => `${a.name}${a.passHash ? '' : '（パスワードまだ）'}`);
   }
 
   private resume(c: Client, token: string) {

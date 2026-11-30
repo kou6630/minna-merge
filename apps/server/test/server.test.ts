@@ -64,7 +64,7 @@ class Bot {
     await this.ready;
     this.send({ t: 'hello', protocol: PROTOCOL });
     await this.waitFor((m) => m.t === 'server');
-    this.send({ t: 'join', name, password: 'abc' });
+    this.send({ t: 'join', name, password: 'abc12' });
     const j = (await this.waitFor((m) => m.t === 'joined')) as Extract<S2C, { t: 'joined' }>;
     const w = (await this.waitFor((m) => m.t === 'welcome')) as Extract<S2C, { t: 'welcome' }>;
     return { playerId: j.playerId, token: j.token!, world: w.world };
@@ -74,21 +74,57 @@ class Bot {
 const isBatch = (m: S2C): m is Extract<S2C, { t: 'batch' }> => m.t === 'batch';
 const myGen = (w: WorldJson, pid: string) => w.items.find((i) => i.owner === pid)!;
 
-test('合言葉がちがうと入れず、合えば参加証と盤面がもらえる', async () => {
+test('アカウント: はじめての名前はパスワードで登録。決まりに合わないパスワードは断る。ちがうパスワードでは入れない', async () => {
   const { room, port } = await startRoom();
   const b = new Bot(port);
   await b.ready;
   b.send({ t: 'hello', protocol: PROTOCOL });
   const info = await b.waitFor((m) => m.t === 'server');
   assert.equal(info.t === 'server' && info.name, 'テスト');
-  b.send({ t: 'join', name: 'たこ', password: 'ちがう' });
-  const d = await b.waitFor((m) => m.t === 'denied');
-  assert.equal(d.t === 'denied' && d.reason, 'password');
-  b.send({ t: 'join', name: 'たこ', password: 'abc' });
+  // 決まり: 半角の英字と数字を両方入れて 5〜13 文字
+  for (const bad of ['abc1', 'abcdef', '123456', 'abcdefghij12345', 'あいう123']) {
+    b.send({ t: 'join', name: 'たこ', password: bad });
+    const d = await b.waitFor((m) => m.t === 'denied');
+    assert.equal(d.t === 'denied' && d.reason, 'weak', bad);
+  }
+  b.send({ t: 'join', name: 'たこ', password: 'tako123' });
   const j = await b.waitFor((m) => m.t === 'joined');
   assert.ok(j.t === 'joined' && j.token && j.token.length > 20);
   const w = await b.waitFor((m) => m.t === 'welcome');
   assert.ok(w.t === 'welcome' && w.world.items.some((i) => i.owner === j.playerId && i.kind === kindOf('oven', GEN_WORK_TIER)));
+  b.close();
+  // ほかの端末: ちがうパスワードでは入れない。同じパスワードなら同じ人
+  const c = new Bot(port);
+  await c.ready;
+  c.send({ t: 'hello', protocol: PROTOCOL });
+  await c.waitFor((m) => m.t === 'server');
+  c.send({ t: 'join', name: 'たこ', password: 'other99' });
+  const d = await c.waitFor((m) => m.t === 'denied');
+  assert.equal(d.t === 'denied' && d.reason, 'password');
+  c.send({ t: 'join', name: 'たこ', password: 'tako123' });
+  const j2 = await c.waitFor((m) => m.t === 'joined');
+  assert.equal(j2.t === 'joined' && j2.playerId, j.t === 'joined' && j.playerId);
+  c.close();
+  await room.stop();
+});
+
+test('アカウント: 持ち主がリセットすると、前の参加証は使えず、次に入るときに新しいパスワードを決められる（データはそのまま）', async () => {
+  const { room, port } = await startRoom();
+  const a = new Bot(port);
+  const { playerId, token } = await a.join('いか');
+  a.close();
+  assert.ok(room.resetPassword('いか'));
+  assert.equal(room.resetPassword('いない人'), false);
+  const b = new Bot(port);
+  await b.ready;
+  b.send({ t: 'hello', protocol: PROTOCOL });
+  await b.waitFor((m) => m.t === 'server');
+  b.send({ t: 'resume', token });
+  const d = await b.waitFor((m) => m.t === 'denied');
+  assert.equal(d.t === 'denied' && d.reason, 'token');
+  b.send({ t: 'join', name: 'いか', password: 'newpass7' });
+  const j = await b.waitFor((m) => m.t === 'joined');
+  assert.equal(j.t === 'joined' && j.playerId, playerId);
   b.close();
   await room.stop();
 });
@@ -101,7 +137,7 @@ test('版が合わないと断る', async () => {
   const d = await b.waitFor((m) => m.t === 'denied');
   assert.equal(d.t === 'denied' && d.reason, 'protocol');
   // 版が合わないまま参加しようとしても、入れない
-  b.send({ t: 'join', name: 'ずる', password: 'abc' });
+  b.send({ t: 'join', name: 'ずる', password: 'abc12' });
   await assert.rejects(b.waitFor((m) => m.t === 'joined', 400));
   b.close();
   await room.stop();
@@ -397,11 +433,12 @@ test('参加した人には、盤面より先に差分を送らない', async ()
   const b = new Bot(port);
   await b.ready;
   b.send({ t: 'hello', protocol: PROTOCOL });
-  b.send({ t: 'join', name: 'Bさん', password: 'abc' });
-  await b.waitFor((m) => m.t === 'welcome');
-  // welcome より前に batch が来ていたら msgs に残っている
+  b.send({ t: 'join', name: 'Bさん', password: 'abc12' });
+  // welcome が届くまで待つ（取り出さずに、届いた順のまま見る）
+  for (let i = 0; i < 40 && !b.msgs.some((m) => m.t === 'welcome'); i++) await new Promise((r) => setTimeout(r, 50));
   const order = b.msgs.map((m) => m.t);
-  assert.ok(!order.includes('batch'), `届いた順: ${order.join(',')}`);
+  const at = order.indexOf('welcome');
+  assert.ok(at >= 0 && !order.slice(0, at).includes('batch'), `届いた順: ${order.join(',')}`);
   a.close();
   b.close();
   await room.stop();

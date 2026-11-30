@@ -8,6 +8,9 @@ export type Account = {
   name: string;
   /** 参加証のハッシュ（端末ごとに1つ） */
   tokenHashes: string[];
+  /** 自分のパスワード（scrypt）。無いのは、合言葉だった頃からの人か、リセットされた人（次に入るときに決める） */
+  passSalt?: string;
+  passHash?: string;
 };
 
 /** v2: 1人1枚の盤面（プレイヤー id → 盤面）と、みんなのシャッター（commons）。v1（みんなで1枚）は読まない */
