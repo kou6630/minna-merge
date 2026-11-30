@@ -2,8 +2,9 @@
 
 import { CHAPTERS_11, SPEAKERS_11 } from './story-ch11.ts';
 import type { SpeakerId11 } from './story-ch11.ts';
+import { ARTISANS, CHAPTERS_21 } from './story-artisans.ts';
 
-export type SpeakerId = 'reina' | 'momo' | 'ryoji' | 'gorou' | 'takumi' | 'misaki' | 'yuri' | 'haruto' | 'kiyo' | 'daigo' | SpeakerId11;
+export type SpeakerId = 'reina' | 'momo' | 'ryoji' | 'gorou' | 'takumi' | 'misaki' | 'yuri' | 'haruto' | 'kiyo' | 'daigo' | SpeakerId11 | keyof typeof ARTISANS;
 
 export type Expression = 'lazy' | 'angry' | 'smug' | 'smile';
 
@@ -117,9 +118,10 @@ export const SPEAKERS: Record<SpeakerId, { name: string; role: string; color: st
   daigo: { name: 'ダイゴ', role: '元プロレスラーのトレーナー・34', color: '#d23b3b' },
   // 11〜20章の店主
   ...SPEAKERS_11,
+  ...ARTISANS,
 };
 
-export const STORY_ASSET_V = '13';
+export const STORY_ASSET_V = '14';
 
 export function portraitSrc(speaker: SpeakerId, expr: Expression = 'smile'): string {
   const base = speaker === 'reina'
@@ -1477,7 +1479,7 @@ shopItems(10, 'gm', 480, 6, 'ch10_front', [
 ]);
 
 // 11〜20章（北の道・西の道・夏祭り）
-CHAPTERS.push(...CHAPTERS_11);
+CHAPTERS.push(...CHAPTERS_11, ...CHAPTERS_21);
 
 // 章の中では、あとのタスクほど値段が高い（お店の家具を途中に入れたので並べ直す。章の合計は変えない）
 for (const ch of CHAPTERS) {

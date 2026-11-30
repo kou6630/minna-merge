@@ -835,8 +835,8 @@ def main():
                 im = im.resize((1024, 1024), Image.LANCZOS)
                 im.save(OUT / "story" / "iso" / f"plaza_{name.split('-')[-1]}.png", optimize=True)
                 pieces = [im]
-            elif name.startswith("r21-") and name in BOX_SHEETS:
-                # 11〜20章: 型紙の箱・床板の位置（make_refs.py と同じ計算）から、置き方（足元の手前の角と拡大率）を決める。
+            elif name.startswith(("r21-", "r26-")) and name in BOX_SHEETS:
+                # 11〜20章・21〜25章: 型紙の箱・床板の位置（make_refs.py と同じ計算）から、置き方（足元の手前の角と拡大率）を決める。
                 # 絵の下の線を測って決めない（テーブルと椅子のような組でも、型紙の場所にぴったり置ける）。
                 # 絵が型紙からずれていれば check_angles.py で不合格になり、作り直す
                 rows, items, sz = BOX_SHEETS[name]

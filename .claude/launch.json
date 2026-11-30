@@ -25,6 +25,21 @@
         "--strictPort"
       ],
       "port": 5182
+    },
+    {
+      "name": "client-dev-alt",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--workspace",
+        "apps/client",
+        "exec",
+        "--",
+        "vite",
+        "--port",
+        "5183",
+        "--strictPort"
+      ],
+      "port": 5183
     }
   ]
 }

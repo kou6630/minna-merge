@@ -5,7 +5,7 @@
 // ・未解放の区画はマス単位の小さな雲で隠し、区画が開くと手前から順に晴れる
 // ・ゴミの山の撤去・床の張り替えは、揺れ→破片とほこり→沈む→キラキラ／タイルが1枚ずつ裏返って光る演出
 import { AnimatedSprite, Application, Assets, Container, Graphics, Matrix, Rectangle, Sprite, Texture } from 'pixi.js';
-import { CHAPTERS, SHOPS_11, STORY_ASSET_V, isChapterComplete } from '@minna/shared';
+import { ARTISAN_SHOPS, CHAPTERS, SHOPS_11, STORY_ASSET_V, isChapterComplete } from '@minna/shared';
 import type { StoryProgress } from '@minna/shared';
 
 const TILE_W = 128;
@@ -55,7 +55,8 @@ type Pile = { prop: Prop; cells: [number, number][] };
 const SW = 8;
 const SD = 6;
 const doorCol = (s: { ox: number }, x: number) => x === s.ox + 3 || x === s.ox + 4;
-type ShopKey = 'bakery' | 'fry' | 'cake' | 'cloth' | 'cafe' | 'dagashi' | 'gym' | (typeof SHOPS_11)[number]['key'];
+const laterShops = [...SHOPS_11, ...ARTISAN_SHOPS];
+type ShopKey = 'bakery' | 'fry' | 'cake' | 'cloth' | 'cafe' | 'dagashi' | 'gym' | (typeof laterShops)[number]['key'];
 type ShopDef = { ox: number; oy: number; side: 'L' | 'R'; pre: string; floor: [string, string]; unit: number; mirror?: { mx: number; my: number } };
 const SHOPS = {
   bakery: { ox: 5, oy: -1, side: 'L', pre: 'b', floor: ['bfloor_dirty', 'bfloor_clean'], unit: 2 },
@@ -70,7 +71,7 @@ const SHOPS = {
 } as Record<ShopKey, ShopDef>;
 // 11〜20章のお店。北の道（広場から右上へのびる gx 方向の道）は通りのお店と同じ向き（左=gy -1〜4、右=gy 11〜16）、
 // 西の道（広場から右下へのびる gy 方向の道）は参道のお店と同じ反転した向き
-for (const s of SHOPS_11) {
+for (const s of laterShops) {
   SHOPS[s.key] = 'ox' in s
     ? { ox: s.ox, oy: s.side === 'L' ? -1 : 11, side: s.side, pre: s.key, floor: ['old_floor_dirty', `${s.key}_floor_clean`], unit: s.ch }
     : { ox: 0, oy: 0, side: s.side, pre: s.key, floor: ['old_floor_dirty', `${s.key}_floor_clean`], unit: s.ch, mirror: { mx: s.mx, my: s.my } };
@@ -87,6 +88,13 @@ const westSeg = (x: number, y: number): number => {
 /** 北の道のおくの夏祭りの広場（ストーリー20） */
 const FEST = { x0: 60, x1: 73, y0: 0, y1: 15 };
 const inFest = (x: number, y: number) => x >= FEST.x0 && x <= FEST.x1 && y >= FEST.y0 && y <= FEST.y1;
+const MARKET = { x0: 92, x1: 103, y0: 1, y1: 14 };
+const inMarket = (x: number, y: number) => x >= MARKET.x0 && x <= MARKET.x1 && y >= MARKET.y0 && y <= MARKET.y1;
+// 向かい合う2店は、通りの自分の側をそれぞれの章で片付ける。
+function artisanRoad(x: number, y: number) {
+  if (x <= FEST.x1 || x >= MARKET.x0 || y < 5 || y > 10) return 0;
+  return (x < 84 ? 21 : 23) + (y >= 8 ? 1 : 0);
+}
 /** お店のローカル座標 → マップの座標 */
 const shopAt = (s: ShopDef, lx: number, ly: number): [number, number] => (s.mirror ? [s.mirror.mx - ly, s.mirror.my - lx] : [s.ox + lx, s.oy + ly]);
 /** マップのマス → お店のローカル座標 */
@@ -103,6 +111,7 @@ const wallTiles = (s: ShopKey, part: 'gx' | 'low') => {
 
 /** 解放の単位: この章をクリアすると、その区画の雲が晴れる */
 const UNIT_OPENED_BY: Record<number, number> = { 2: 1, 4: 3, 5: 4, 6: 5, 7: 6, 8: 7, 9: 8, 10: 9, 11: 10, 12: 11, 13: 12, 14: 13, 15: 14, 16: 15, 17: 16, 18: 17, 19: 18, 20: 19 };
+for (let ch = 21; ch <= 25; ch++) UNIT_OPENED_BY[ch] = ch - 1;
 /** 円形広場の中心と半径（マス） */
 const PLAZA = { cx: 24.5, cy: 7.5, r: 5 };
 
@@ -133,6 +142,11 @@ const PILES: Record<string, { x: number; y: number; tex: string }[]> = {
   p16: [{ x: 25, y: 25, tex: 'pile_bags' }, { x: 25, y: 28, tex: 'pile_wood' }],
   // 夏祭りの広場（やぐら gx 65.5〜67.5・gy 6.5〜8.5 と屋台・入口のゲートの場所はあける）
   p20: [{ x: 62, y: 2, tex: 'pile_rubble' }, { x: 69, y: 11, tex: 'pile_wood' }, { x: 63, y: 12, tex: 'pile_bags' }],
+  p21: [{ x: 75, y: 5, tex: 'pile_wood' }, { x: 81, y: 6, tex: 'pile_bags' }],
+  p22: [{ x: 76, y: 9, tex: 'pile_rubble' }, { x: 82, y: 9, tex: 'pile_wood' }],
+  p23: [{ x: 84, y: 6, tex: 'pile_rubble' }, { x: 90, y: 5, tex: 'pile_bags' }],
+  p24: [{ x: 84, y: 9, tex: 'pile_wood' }, { x: 90, y: 9, tex: 'pile_wood' }],
+  p25: [{ x: 94, y: 3, tex: 'pile_bags' }, { x: 99, y: 9, tex: 'pile_wood' }, { x: 96, y: 12, tex: 'pile_rubble' }],
 };
 
 /** 店内の家具1つずつの作業の場所（カメラ・歩く先・3択の置き場所） */
@@ -204,6 +218,12 @@ const FX: Record<string, Fx> = {
   ...shopFx('dagashi', 'ch9', 'road9', ['rack', 'game']),
   ...shopFx('gym', 'ch10', 'road10', ['rack', 'machine']),
   ...Object.assign({}, ...SHOPS_11.map((s) => shopFx(s.key, `ch${s.ch}`, `road${s.ch}`, [s.a, s.b]))),
+  ...Object.assign({}, ...ARTISAN_SHOPS.map(s => shopFx(s.key, `ch${s.ch}`, `road${s.ch}`, ['work', 'display']))),
+  ch25_clean: { focus: [97, 7.5, .8], walk: [93, 7], remove: ['p25'] },
+  ch25_repair: { focus: [97, 7.5, .85], walk: [96, 7], tiles: ['marketFloor'] },
+  ch25_work: { focus: [96, 3.8, 1.2], walk: [96, 6], choice: 'market_work' },
+  ch25_display: { focus: [99, 10.9, 1.2], walk: [99, 9], choice: 'market_display' },
+  ch25_front: { focus: [93, 7.5, 1.1], walk: [94, 8], choice: 'market_front' },
   // 夏祭り（ストーリー20）
   ch20_clean: { focus: [66.5, 7.5, 0.8], walk: [61.5, 7.5], remove: ['p20'], tiles: ['fest20'] },
   ch20_lanterns: { focus: [66.5, 7.5, 0.75], walk: [62.5, 6.5], choice: 'festLamps' },
@@ -222,7 +242,8 @@ const CHAPTER_FOCUS: Record<number, [number, number, number]> = {
   20: [66.5, 7.5, 0.75],
 };
 // 11〜19章: そのお店のまん中
-for (const s of SHOPS_11) CHAPTER_FOCUS[s.ch] = [...shopAt(SHOPS[s.key], 3.5, s.side === 'L' ? 3.5 : 2.5), 0.85];
+for (const s of laterShops) CHAPTER_FOCUS[s.ch] = [...shopAt(SHOPS[s.key], 3.5, s.side === 'L' ? 3.5 : 2.5), 0.85];
+CHAPTER_FOCUS[25] = [97.5, 7.5, .78];
 
 /** 選んで置く物（3択）。keys[i] が i 番目、dirty は選ぶ前に出しておくボロ版 */
 type Slot = { prop: Prop; keys: string[]; dirty?: string; taskId: string; extra?: Prop[] };
@@ -230,7 +251,7 @@ type Slot = { prop: Prop; keys: string[]; dirty?: string; taskId: string; extra?
 /** 素材の背が高すぎる小物の縮小 */
 const PROP_SCALE: Record<string, number> = { post: 0.6 };
 
-const CAM = { minX: -180, maxX: 5900, minY: -2500, maxY: 1100 };
+const CAM = { minX: -180, maxX: 7900, minY: -3670, maxY: 1100 };
 
 export type PreviewPick = { taskId: string; choice: number } | null;
 
@@ -396,9 +417,10 @@ export class StoryIsoMap {
     for (const k of ['bk_shelf', 'bk_table', 'bk_plant', 'bk_sack', 'fr_shelf', 'fr_cooler', 'fr_plant', 'fr_stand', 'ck_shelf', 'ck_table', 'ck_plant', 'ck_cabinet', 'cl_shelf', 'cl_table', 'cl_mannequin', 'cl_mirror', 'jk_shelf', 'jk_boxes', 'jk_plant', 'jk_crates']) add(k);
     for (const s of Object.keys(SHOPS) as ShopKey[]) {
       for (const st of ['dirty', 'clean']) {
-        for (const i of wallTiles(s, 'gx')) add(`sw_${s}_gx_${st}_${i}`);
-        for (const i of wallTiles(s, 'low')) add(`sw_${s}_low_${st}_${i}`);
-        for (let j = 0; j < SD; j++) add(`sw_${s}_gy_${st}_${j}`);
+        const wall = st === 'dirty' ? ARTISAN_SHOPS.find(sh => sh.key === s)?.oldWall ?? s : s;
+        for (const i of wallTiles(s, 'gx')) add(`sw_${wall}_gx_${st}_${i}`);
+        for (const i of wallTiles(s, 'low')) add(`sw_${wall}_low_${st}_${i}`);
+        for (let j = 0; j < SD; j++) add(`sw_${wall}_gy_${st}_${j}`);
       }
     }
     for (const p of ['street_deco', 'fry_deco', 'cake_deco', 'cloth_deco', 'cafe_deco', 'dagashi_deco', 'gym_deco']) add(`${p}_dirty`, `${p}_0`, `${p}_1`, `${p}_2`);
@@ -411,6 +433,12 @@ export class StoryIsoMap {
     }
     for (const w of ['yagura', 'stall', 'mikoshi']) add(`fest_${w}_0`, `fest_${w}_1`, `fest_${w}_2`);
     add('fest_lamp');
+    add('craft_maple', 'craft_greens', 'craft_flowers', 'craft_bench', 'craft_lantern');
+    for (const s of ARTISAN_SHOPS) add(`craft_${s.key}_stock`);
+    for (const s of ARTISAN_SHOPS) add(`${s.key}_floor_clean`, `mini_${s.owner}`);
+    for (const key of [...ARTISAN_SHOPS.map(s => s.key), 'market']) {
+      for (const slot of ['work', 'display', 'front']) for (let i = 0; i < 3; i++) add(`${key}_${slot}_${i}`);
+    }
     for (const w of ['reina', 'momo', 'visitor']) for (const d of ['dr', 'ur']) for (let i = 0; i < WALK_FRAMES; i++) add(`walk_${w}_${d}_${i}`);
     for (let i = 0; i < 4; i++) k.add(`cloud_${i}.png`);
     return [...k];
@@ -628,6 +656,7 @@ export class StoryIsoMap {
     this.buildPiles();
     this.buildPlaza();
     this.buildFestival();
+    this.buildMarket();
     this.buildChars();
     this.buildClouds();
     this.fixWallDepths();
@@ -678,7 +707,7 @@ export class StoryIsoMap {
       if (!z) { z = []; this.tileZones.set(name, z); }
       return z;
     };
-    for (let gx = -14; gx <= 76; gx++) {
+    for (let gx = -14; gx <= MARKET.x1 + 3; gx++) {
       for (let gy = -14; gy <= 34; gy++) {
         let d = 'tile_concrete'; let c = d; let z = '';
         const street = gy >= 5 && gy <= 10;
@@ -693,7 +722,11 @@ export class StoryIsoMap {
           d = s.floor[0]; c = s.floor[1]; z = `${inShop}Floor`;
         } else if (inCircle) {
           d = 'tile_dirty'; c = 'tile_clean'; z = 'plaza7';
-        } else if (inFest(gx, gy) || (street && gx > FEST.x1)) {
+        } else if (inMarket(gx, gy)) {
+          d = 'tile_dirty'; c = 'pottery_floor_clean'; z = 'marketFloor';
+        } else if (artisanRoad(gx, gy)) {
+          d = 'tile_dirty'; c = 'dye_floor_clean'; z = `road${artisanRoad(gx, gy)}`;
+        } else if (inFest(gx, gy)) {
           // 夏祭りの広場（と、その先の道）
           d = 'tile_dirty'; c = 'tile_clean'; z = 'fest20';
         } else if (street && gx >= 32 && gx < FEST.x0) {
@@ -715,7 +748,7 @@ export class StoryIsoMap {
           d = 'tile_dirty'; c = 'tile_clean'; z = 'plaza';
         } else if (street && gx >= 5 && gx <= 20) {
           d = 'tile_dirty'; c = 'tile_clean'; z = gx <= 12 ? 'street2' : 'street5';
-        } else if (street && gx > 20) {
+        } else if (street && gx > 20 && gx < MARKET.x0) {
           d = c = 'tile_dirty';
         } else if (street) {
           d = c = gy === 5 || gy === 10 ? 'tile_walk' : 'tile_asphalt';
@@ -770,7 +803,7 @@ export class StoryIsoMap {
           if ((Object.keys(SHOPS) as ShopKey[]).some((k) => inShopCell(SHOPS[k], gx, gy))) return true;
           if (gx >= 30 && gy >= 5 && gy <= 10) return true;
           if (gx >= 21 && gx <= 28 && gy >= 11) return true;
-          if (inFest(gx, gy)) return true;
+          if (inFest(gx, gy) || inMarket(gx, gy)) return true;
         }
       }
       return false;
@@ -930,8 +963,36 @@ export class StoryIsoMap {
     this.addBox('post', 'post', -1.3, 10.3, 4);
   }
 
+  private artisanSlot(key: string, name: string, slot: string, ch: number, x: number, y: number, flip = false) {
+    const keys = [0, 1, 2].map(i => `${key}_${name}_${i}`);
+    const taskId = `ch${ch}_${name}`;
+    const p = this.addBox(`${slot}_${x}`, keys[0]!, x, y, 10, flip);
+    p.c.visible = false;
+    if (key === 'market' && name === 'front') p.block = false;
+    this.clickable(p, taskId);
+    const existing = this.slots.get(slot);
+    if (existing) (existing.extra ??= []).push(p);
+    else this.slots.set(slot, { prop: p, keys, taskId });
+  }
+
+  private buildMarket() {
+    for (const x of [94.2, 99.6]) this.artisanSlot('market', 'work', 'market_work', 25, x, 4.5);
+    for (const x of [94.2, 99.6]) this.artisanSlot('market', 'display', 'market_display', 25, x, 12.7, true);
+    this.artisanSlot('market', 'front', 'market_front', 25, 92.3, 9.0, true);
+    const dress = (key: string, x: number, y: number, flip = false) =>
+      this.group('ch25_repair').push(this.addBox(`market_${key}_${x}`, `craft_${key}`, x, y, 4, flip));
+    dress('maple', 100.5, 2.4);
+    dress('maple', 101.2, 14.4);
+    dress('greens', 92.4, 2.1);
+    dress('bench', 101.2, 7.2, true);
+    dress('flowers', 101.3, 9.8, true);
+    dress('lantern', 92.1, 4.5);
+    dress('lantern', 92.1, 11.1);
+  }
+
   private buildShop(key: ShopKey) {
     const s = SHOPS[key];
+    const artisan = ARTISAN_SHOPS.find(sh => sh.key === key);
     const mir = !!s.mirror;
     const walls = this.group(`${key}Walls`);
     const low = key === 'bakery' ? this.group('bakeryLow') : walls;
@@ -950,7 +1011,7 @@ export class StoryIsoMap {
     };
     // 壁は build_shops.py で正確に組み立てた帯を、各マスの足元の点に置く（角や床の端がぴったり合う）
     const strip = (part: string, i: number, lx: number, ly: number, bias: number, grp: Prop[], fade: boolean) => {
-      const d = `sw_${key}_${part}_dirty_${i}`;
+      const d = `sw_${artisan?.oldWall ?? key}_${part}_dirty_${i}`;
       const p = box(`${key}_${part}_${i}`, d, lx, ly, bias);
       p.block = false;
       this.wallStrips.push(p);
@@ -962,6 +1023,21 @@ export class StoryIsoMap {
     for (let j = 0; j < SD; j++) strip('gy', j, SW - 0.5, 0.5 + j, -15, walls, occ);
     // 手前の腰壁（gx 方向、ly = SD-0.5）
     for (const i of wallTiles(key, 'low')) strip('low', i, -0.5 + i, SD - 0.5, 35, low, false);
+
+    if (artisan) {
+      const left = s.side === 'L';
+      const place = (name: string, slot: string, lx: number, ly: number) => {
+        this.artisanSlot(key, name, slot, artisan.ch, ...shopAt(s, lx, ly));
+      };
+      place('work', `${key}A`, left ? -.25 : 4.7, .85);
+      place('display', `${key}B`, left ? 4.7 : -.2, 3.75);
+      place('front', `${key}Deco`, .15, left ? 6.8 : -1.15);
+      this.group(`ch${artisan.ch}_repair`).push(
+        box(`${key}_stock`, `craft_${key}_stock`, left ? 4.6 : -.25, .95, 6),
+        box(`${key}_flowers`, 'craft_flowers', 6.35, left ? 5.6 : -.65, 4, true),
+      );
+      return;
+    }
 
     // 店内の配置。家具・ラグ・壁の絵・看板は、どれもそれぞれ別の作業の3択で、1つずつ変わる
     // 店の中は x: -0.5〜7.5、y: -0.5〜5.5（ローカル）。入口から奥への真ん中2列（x 2.5〜4.5）は通り道としてあける。
@@ -1078,7 +1154,7 @@ export class StoryIsoMap {
     npc('kiyo', 'mini_kiyo', ...shopAt(SHOPS.dagashi, 5.0, -1.8), 8);
     npc('daigo', 'mini_daigo', ...shopAt(SHOPS.gym, 4.9, 7.2), 9);
     // 11〜19章の店主（店の入口の横、道の上）。その章の区画が開いたら立つ
-    for (const s of SHOPS_11) {
+    for (const s of laterShops) {
       // 右側の店は、店の前の道にその章のゴミ山があるので、入口の左（店先の飾りとのあいだ）に立つ
       npc(s.owner, `mini_${s.owner}`, ...shopAt(SHOPS[s.key], s.side === 'L' ? 4.9 : 2.75, s.side === 'L' ? 7.2 : -2.0), s.ch - 1);
     }
@@ -1119,7 +1195,7 @@ export class StoryIsoMap {
   /** 雲のうち、先に開く章の物（お店・3択の物・ゴミ山）にかかる雲は置かない（その章のあいだ、ずっと邪魔になるので） */
   private pruneClouds() {
     const shopCh: Record<string, number> = { bakery: 3, fry: 4, cake: 5, cloth: 6, cafe: 8, dagashi: 9, gym: 10 };
-    for (const s of SHOPS_11) shopCh[s.key] = s.ch;
+    for (const s of laterShops) shopCh[s.key] = s.ch;
     const rects: { ch: number; x0: number; y0: number; x1: number; y1: number }[] = [];
     const add = (o: Container, ch: number) => {
       const was = o.visible;
@@ -1138,7 +1214,7 @@ export class StoryIsoMap {
     for (const [g, list] of this.piles) for (const pl of list) add(pl.prop.c, Number(g.slice(1)));
     for (const p of this.props) { const ch = shopCh[this.shopOf(p)]; if (ch) add(p.c, ch); }
     this.clouds = this.clouds.filter((c) => {
-      if (c.unit > 20) return true;
+      if (c.unit === 99) return true;
       const w = c.sp.width; const h = c.sp.height;
       const x0 = c.bx - w * 0.32; const x1 = c.bx + w * 0.32; const y0 = c.by - h * 0.42; const y1 = c.by + h * 0.22;
       const hit = rects.some((r) => r.ch < c.unit && r.x0 < x1 && r.x1 > x0 && r.y0 < y1 && r.y1 > y0);
@@ -1149,6 +1225,11 @@ export class StoryIsoMap {
 
   /** 11〜20章の区画の雲の単位（その章の1つ前の章をクリアすると晴れる）。区画でなければ 0 */
   private newAreaUnit(x: number, y: number): number {
+    if (x > FEST.x1) {
+      if (x > MARKET.x1 + 1 || y < -2 || y > 17) return 0;
+      if (x >= MARKET.x0) return 25;
+      return (x < 84 ? 21 : 23) + (y >= 8 ? 1 : 0);
+    }
     for (const s of SHOPS_11) if (inShopCell(SHOPS[s.key], x, y)) return s.ch;
     if (x >= FEST.x0 && y >= -2 && y <= 17) return 20;
     if (x >= 32 && y >= 5 && y <= 10) {
@@ -1167,7 +1248,7 @@ export class StoryIsoMap {
   private buildClouds() {
     // 11〜20章の区画（北の道・西の道・祭りの広場）: 区画ごとに雲で覆い、その章が始まると晴れる
     const h2 = (x: number, y: number) => { const v = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return v - Math.floor(v); };
-    for (let x = 15; x <= 75; x++) {
+    for (let x = 15; x <= MARKET.x1 + 1; x++) {
       for (let y = -2; y <= 31; y++) {
         const unit = this.newAreaUnit(x, y);
         if (!unit) continue;
@@ -1327,9 +1408,11 @@ export class StoryIsoMap {
         return this.unitOpen(ch);
       }
       if (x <= FEST.x1) return this.unitOpen(20);
-      return false;
+      if (inMarket(x, y)) return this.unitOpen(25);
+      return this.unitOpen(artisanRoad(x, y));
     }
     if (inFest(x, y)) return this.unitOpen(20);
+    if (inMarket(x, y)) return this.unitOpen(25);
     // 西の道（gx 21〜28）。広場のすぐ先（gy 11〜14）は広場といっしょに開く
     if (x >= 21 && x <= 28 && y >= 11 && y <= 30) {
       if (y <= 14) return this.unitOpen(7);
@@ -1493,7 +1576,8 @@ export class StoryIsoMap {
       v.wait -= dt;
       if (v.wait > 0) continue;
       v.wait = 2 + Math.random() * 3;
-      const maxX = this.unitOpen(20) ? FEST.x1 : this.unitOpen(18) ? 59 : this.unitOpen(13) ? 51 : this.unitOpen(11) ? 43
+      const maxX = this.unitOpen(25) ? MARKET.x1 : this.unitOpen(23) ? 91 : this.unitOpen(21) ? 83
+        : this.unitOpen(20) ? FEST.x1 : this.unitOpen(18) ? 59 : this.unitOpen(13) ? 51 : this.unitOpen(11) ? 43
         : this.unitOpen(7) ? 29 : this.unitOpen(5) ? 20 : this.unitOpen(2) ? 12 : 4;
       const tx = -3 + Math.floor(Math.random() * (maxX + 4));
       const ty = 5 + Math.floor(Math.random() * 6);
@@ -1540,6 +1624,12 @@ export class StoryIsoMap {
           for (const g of fx.remove ?? []) this.applyRemove(g, done, anim);
           for (const z of fx.tiles ?? []) this.applyTiles(z, done, anim, fx.walk);
           for (const g of fx.swap ?? []) this.applySwap(g, done, anim);
+          for (const prop of this.groups.get(task.id) ?? []) {
+            prop.c.visible = done;
+            prop.anim = anim && done ? { type: 'drop', t: 0, dur: .45 } : undefined;
+            prop.sp.position.y = 0;
+            prop.sp.scale.set(prop.sx, prop.sy);
+          }
           if (anim) this.goTo(fx);
           this.last.set(task.id, done);
         }
@@ -1547,6 +1637,16 @@ export class StoryIsoMap {
     }
     // 登場人物
     for (const { prop, afterCh } of this.npcs.values()) prop.c.visible = this.chapterDone(afterCh);
+    // 初市の日は四人の職人が店から自分の売り場に集まる。
+    const fairOpen = this.chapterDone(25);
+    ARTISAN_SHOPS.forEach((s, i) => {
+      const p = this.npcs.get(s.owner)!.prop;
+      const [gx, gy] = fairOpen ? [i < 2 ? 95 : 100.5, i % 2 ? 9.8 : 5.1] :
+        shopAt(SHOPS[s.key], s.side === 'L' ? 4.9 : 2.75, s.side === 'L' ? 7.2 : -2);
+      p.gx = gx; p.gy = gy;
+      const pos = isoPos(gx, gy);
+      p.c.position.set(pos.x, pos.y); p.c.zIndex = depthOf(gx, gy, 28);
+    });
     // 雲
     for (const c of this.clouds) {
       const open = c.unit !== 99 && this.unitOpen(c.unit);
@@ -1556,7 +1656,7 @@ export class StoryIsoMap {
       else if (open && !c.clearing) c.sp.visible = false;
       else if (!open) { c.sp.visible = true; c.sp.alpha = c.a; c.clearing = false; c.sp.position.set(c.bx, c.by); c.sp.scale.set(c.s0); }
     }
-    for (const u of [2, 4, 5, 6, 7, 8, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]) this.last.set(`cloud${u}`, this.unitOpen(u));
+    for (const u of Object.keys(UNIT_OPENED_BY)) this.last.set(`cloud${u}`, this.unitOpen(Number(u)));
     // 円形広場の床
     if (this.plazaFloor) {
       this.plazaFloor.target = prog.done.includes('ch7_paving') ? 1 : 0;

@@ -136,8 +136,8 @@ export function levelGiftTiers(level: number): number[] {
 }
 
 /** ストーリーでもらえる箱（章の番号 → 箱の段階）。50% は白か青、クリアは赤 */
-export const STORY_HALF_GIFTS: Record<number, number> = { 2: 1, 4: 2, 6: 1, 8: 2, 10: 2, 12: 2, 14: 2, 16: 2, 18: 2 };
-export const STORY_CLEAR_GIFTS: Record<number, number> = { 3: 3, 6: 3, 9: 3, 12: 3, 15: 3, 18: 3, 20: 4 };
+export const STORY_HALF_GIFTS: Record<number, number> = { 2: 1, 4: 2, 6: 1, 8: 2, 10: 2, 12: 2, 14: 2, 16: 2, 18: 2, 22: 2, 24: 2 };
+export const STORY_CLEAR_GIFTS: Record<number, number> = { 3: 3, 6: 3, 9: 3, 12: 3, 15: 3, 18: 3, 20: 4, 21: 3, 24: 3, 25: 4 };
 
 /** レベルで「出る段階が1つ上がる」確率に足す値 */
 export const LEVEL_TIER_UP: { minLevel: number; add: number }[] = [
