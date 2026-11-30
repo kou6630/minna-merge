@@ -18,6 +18,9 @@ export class ShopUi {
   private state: ShopState | null = null;
   private tab: 'buy' | 'sell' = 'buy';
   private pick = -1;
+  /** 入れている値段（描き直しても消えないように覚えておく） */
+  private pickPrice = 50;
+  private focusPrice = false;
   private timer = 0;
 
   constructor(
@@ -60,9 +63,11 @@ export class ShopUi {
     clearInterval(this.timer);
   }
 
-  /** プレイヤーが変わったとき（コイン・倉庫）に描き直す */
+  /** プレイヤーが変わったとき（コイン・倉庫）に描き直す。値段を打っている間は描き直さない（打った数が消えるので） */
   refresh() {
-    if (!$('shopModal').hidden) this.render();
+    if ($('shopModal').hidden) return;
+    if (document.activeElement instanceof HTMLInputElement && $('shopModal').contains(document.activeElement)) return;
+    this.render();
   }
 
   private renderClock() {
@@ -162,8 +167,9 @@ export class ShopUi {
           input.type = 'number';
           input.min = String(SHOP_PRICE_MIN);
           input.max = String(SHOP_PRICE_MAX);
-          input.value = '50';
+          input.value = String(this.pickPrice);
           input.inputMode = 'numeric';
+          input.oninput = () => { this.pickPrice = Number(input.value); };
           row.append(input);
           const ok = document.createElement('button');
           ok.type = 'button';
@@ -177,7 +183,8 @@ export class ShopUi {
           no.onclick = () => { this.pick = -1; this.render(); };
           box.append(im, name, row, ok, no);
           box.className = 'shop-box';
-          window.setTimeout(() => input.focus(), 0);
+          // 入れた直後だけ値段の欄にカーソルを置く（描き直すたびに選び直さない）
+          if (this.focusPrice) { this.focusPrice = false; window.setTimeout(() => { input.focus(); input.select(); }, 0); }
         }
       }
       if (!box.childElementCount) box.textContent = 'ここへドラッグ';
@@ -242,6 +249,7 @@ export class ShopUi {
       if (moved && !t) return;
       if (full) return this.toast(`出品できるのは ${SHOP_MAX_LISTINGS} 個までです`);
       this.pick = slot;
+      this.focusPrice = true;
       this.render();
     };
     window.addEventListener('pointermove', move);

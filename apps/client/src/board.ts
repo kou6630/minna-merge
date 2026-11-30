@@ -126,6 +126,27 @@ export class Board {
 
   // ---------- カメラ ----------
 
+  /** 開いている区画ぜんぶが画面のまん中に入るように映す（大きくても 1 倍まで） */
+  centerOnOpen() {
+    const w = this.src.world;
+    let x0 = Infinity; let y0 = Infinity; let x1 = -Infinity; let y1 = -Infinity;
+    w.blocks.forEach((b, i) => {
+      if (!b || !blockInPlay(i)) return;
+      const bx = (i % BLOCKS_X) * BLOCK; const by = Math.floor(i / BLOCKS_X) * BLOCK;
+      x0 = Math.min(x0, bx); y0 = Math.min(y0, by); x1 = Math.max(x1, bx + BLOCK); y1 = Math.max(y1, by + BLOCK);
+    });
+    if (!Number.isFinite(x0)) return;
+    const sw = this.app.screen.width; const sh = this.app.screen.height;
+    // 盤面の絵は注文の列の右から始まり、画面の右はしより先まで広がっているので、見えている所のまん中に置く
+    const r = this.app.canvas.getBoundingClientRect();
+    const left = 0;
+    const vw = Math.max(200, Math.min(sw, innerWidth - r.left));
+    const s = Math.min(1, (vw * 0.85) / ((x1 - x0) * CELL), (sh * 0.8) / ((y1 - y0) * CELL));
+    this.cam.scale.set(s);
+    this.cam.position.set(left + vw / 2 - ((x0 + x1) / 2) * CELL * s, sh / 2 - ((y0 + y1) / 2) * CELL * s);
+    this.clampCam();
+  }
+
   centerOn(cell: number, scale = this.cam.scale.x) {
     const c = this.cellCenter(cell);
     this.cam.scale.set(scale);
@@ -159,9 +180,12 @@ export class Board {
     const oy = PLAY_Y0 * CELL * s;
     const sw = this.app.screen.width;
     const sh = this.app.screen.height;
-    const m = 200;
-    this.cam.x = Math.min(m, Math.max(sw - mw - m, this.cam.x));
-    this.cam.y = Math.min(m - oy, Math.max(sh - mh - m - oy, this.cam.y));
+    // はしの区画も画面のまん中に持ってこられるよう、画面の半分まではみ出してよい
+    const mx = Math.max(200, sw / 2);
+    const my = Math.max(200, sh / 2);
+    const m = Math.min(mx, my);
+    this.cam.x = Math.min(mx, Math.max(sw - mw - mx, this.cam.x));
+    this.cam.y = Math.min(my - oy, Math.max(sh - mh - my - oy, this.cam.y));
     // 遊べる範囲が画面より小さいときは、はみ出さないようにする（とても小さいときは真ん中）
     if (mw + m * 2 < sw) this.cam.x = (sw - mw) / 2;
     else if (mw <= sw) this.cam.x = Math.min(sw - mw, Math.max(0, this.cam.x));

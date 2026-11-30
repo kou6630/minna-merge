@@ -14,10 +14,22 @@ export type Manifest = {
 
 const EMPTY: Manifest = { items: {}, customers: [], owners: [], icons: {}, bg: {} };
 
+/** アイテムやアイコンの絵を作り直したら上げる（ブラウザに前の絵が残っていても、新しい絵を読む） */
+const ASSET_V = '20261201';
+
 export async function loadManifest(): Promise<Manifest> {
   try {
     const r = await fetch('assets/manifest.json', { cache: 'no-cache' });
-    return r.ok ? ((await r.json()) as Manifest) : EMPTY;
+    if (!r.ok) return EMPTY;
+    const m = (await r.json()) as Manifest;
+    // 絵の住所に版を付ける
+    const v = (o: Record<string, string> | undefined) => {
+      if (o) for (const k of Object.keys(o)) if (o[k] && !o[k]!.includes('?')) o[k] = `${o[k]}?v=${ASSET_V}`;
+    };
+    for (const part of Object.values(m as unknown as Record<string, unknown>)) {
+      if (part && typeof part === 'object' && !Array.isArray(part)) v(part as Record<string, string>);
+    }
+    return m;
   } catch {
     return EMPTY;
   }

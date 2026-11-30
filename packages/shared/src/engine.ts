@@ -402,6 +402,7 @@ function earlyBread(n: number): number[] {
 /** アップデート記念のプレゼント。入ったときに1人1回もらえる（画面ではレイナがお知らせする） */
 export const UPDATE_GIFTS: { id: string; gems: number; text: string }[] = [
   { id: 'update-2026-11-30', gems: 50, text: 'アップデートのお礼に、ジェムを50プレゼント！ スタミナ回復や発生器の満タンに使ってね' },
+  { id: 'apology-2026-12-01', gems: 50, text: '魚の骨の絵・盤面の位置・ショップの値段が直らなくてごめんね。おわびに、ジェムを50プレゼント！' },
 ];
 
 /** 日が変わっていたら（日本時間の夜0時）、日ごとの記録を戻す */

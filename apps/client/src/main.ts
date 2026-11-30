@@ -67,7 +67,11 @@ async function boot(conn: Conn, opts?: { previewMode?: boolean }) {
   const myGen = [...conn.world.items.values()].find((i) => i.owner === conn.me);
   // シャッターが待っているアイテム（注文カードに印を付ける）
   const shutterKinds = () => conn.world.worldOrders.flatMap((o) => o.needs.filter((n) => n.have < n.count).map((n) => n.kind));
-  board.centerOn(myGen?.cell ?? 9702, 1);
+  // 開いている区画が画面のまん中に来るように映す
+  board.centerOnOpen();
+  // 画面の大きさが決まりきってから、もう一度（読み込み直後は横幅がまだ変わることがある）
+  window.setTimeout(() => board.centerOnOpen(), 250);
+  void myGen;
 
   // 返事を待っている操作（通信で連打すると、同じマスに2回出そうとしたりジェムを2回使ったりするので、返事が来るまで次を送らない）
   const busy = new Map<string, number>();
@@ -379,7 +383,7 @@ async function boot(conn: Conn, opts?: { previewMode?: boolean }) {
   // アップデート記念のプレゼントを、レイナがお知らせ（そのブラウザで1回。チュートリアルやストーリーが出ていないときに）
   const noticeTimer = window.setInterval(() => {
     const p = conn.player;
-    if (!p || document.querySelector('.tut') || document.getElementById('storyView')?.hidden === false) return;
+    if (!p || document.querySelector('.tut') || document.querySelector('.reina-note') || document.getElementById('storyView')?.hidden === false) return;
     const g = UPDATE_GIFTS.find((x) => (p.grants ?? []).includes(x.id) && !noticeSeen(p.id, x.id));
     if (!g) return clearInterval(noticeTimer);
     markNotice(p.id, g.id);
