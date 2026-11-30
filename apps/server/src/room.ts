@@ -284,6 +284,11 @@ export class Room {
       case 'resume':
         if (c.playerId) return;
         return this.resume(c, str(m.token));
+      case 'acct': {
+        const name = str(m.name).trim();
+        const acc = this.accounts.find((a) => a.name === name);
+        return this.send(c, { t: 'acct', name, exists: !!acc, hasPassword: !!acc?.passHash });
+      }
       case 'resync':
         if (c.playerId) this.welcome(c);
         return;

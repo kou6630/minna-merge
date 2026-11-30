@@ -2,7 +2,7 @@
 import { PASSWORD_RULE_TEXT, passwordOk } from '@minna/shared';
 import type { ServerInfo } from '@minna/shared';
 import type { Conn } from './conn.ts';
-import { RemoteServer, probe } from './remote.ts';
+import { RemoteServer, probe, queryAccount } from './remote.ts';
 import { parseServerInput, resolveGist } from './server-code.ts';
 import { isOwnerBrowser, isOwnerKey, markOwnerBrowser } from './owner.ts';
 
@@ -59,6 +59,10 @@ export class Title {
     if (!this.servers.length) this.servers = [{ address: 'ws://localhost:8787', name: 'このPCのサーバー' }];
     $('startBtn').addEventListener('click', () => void this.enter(this.current()));
     $('joinCancel').addEventListener('click', () => this.closeJoin());
+    $('joinName').addEventListener('input', () => {
+      clearTimeout(this.nameTimer);
+      this.nameTimer = window.setTimeout(() => void this.checkName(), 400);
+    });
     $('joinForm').addEventListener('submit', (e) => {
       e.preventDefault();
       void this.submitJoin();
@@ -294,11 +298,56 @@ export class Title {
     if (this.started) return;
     this.joinFor = { entry, info, address };
     $('joinServer').textContent = info.name;
-    $<HTMLInputElement>('joinName').value = savedName();
+    const prev = savedName();
+    const nameEl = $<HTMLInputElement>('joinName');
+    nameEl.value = prev;
+    // このブラウザで前に遊んでいた人は、名前を変えられない（まちがえて変えると、別の人として最初からになる）
+    nameEl.readOnly = !!prev;
+    $('joinNameNote').hidden = !prev;
     $<HTMLInputElement>('joinPass').value = '';
+    $<HTMLInputElement>('joinPass2').value = '';
     $('joinErr').hidden = true;
+    this.acctMode = 'unknown';
+    this.showMode();
     $('joinDlg').hidden = false;
-    ($<HTMLInputElement>('joinName').value ? $('joinPass') : $('joinName')).focus();
+    (prev ? $('joinPass') : nameEl).focus();
+    if (prev) void this.checkName();
+  }
+
+  /** 入る画面の出し分け: login = パスワードを入れる / set = 前からの人がパスワードを新しく決める / new = 新しく登録 */
+  private acctMode: 'unknown' | 'login' | 'set' | 'new' = 'unknown';
+  private nameTimer = 0;
+
+  /** 名前が登録されているか・パスワードを決めてあるかを、サーバーに聞く */
+  private async checkName() {
+    const j = this.joinFor;
+    const name = $<HTMLInputElement>('joinName').value.trim();
+    if (!j || !name) {
+      this.acctMode = 'unknown';
+      return this.showMode();
+    }
+    const r = await queryAccount(j.address, name);
+    if (this.joinFor !== j || $<HTMLInputElement>('joinName').value.trim() !== name) return;
+    this.acctMode = !r ? 'unknown' : !r.exists ? 'new' : r.hasPassword ? 'login' : 'set';
+    this.showMode();
+  }
+
+  private showMode() {
+    const m = this.acctMode;
+    const mode = $('joinMode');
+    mode.className = 'join-mode' + (m === 'new' || m === 'set' ? ' is-new' : '');
+    mode.textContent = m === 'new' ? '★ はじめての名前です。新しく登録します ★'
+      : m === 'set' ? '★ パスワードを新しく作ってください ★'
+      : m === 'login' ? 'パスワードを入れてログイン'
+      : '名前とパスワードを入れてください';
+    const making = m === 'new' || m === 'set';
+    $('joinPassLabel').textContent = making ? '新しいパスワード' : 'パスワード';
+    $<HTMLInputElement>('joinPass').autocomplete = making ? 'new-password' : 'current-password';
+    $('joinPass2Field').hidden = !making;
+    $('joinSubmit').textContent = m === 'new' ? '登録して入る' : m === 'set' ? 'パスワードを決めて入る' : 'ログイン';
+    $('joinNote').textContent = making
+      ? '半角の英字と数字を両方入れて5〜13文字（例: tako123）。次からは、この名前とパスワードでログインします。忘れたらサーバーの持ち主に言ってください'
+      : 'パスワードを忘れたら、サーバーの持ち主に言ってください';
   }
 
   private closeJoin() {
@@ -321,6 +370,11 @@ export class Title {
     if (!passwordOk(password)) {
       err.hidden = false;
       err.textContent = PASSWORD_RULE_TEXT;
+      return;
+    }
+    if ((this.acctMode === 'new' || this.acctMode === 'set') && password !== $<HTMLInputElement>('joinPass2').value) {
+      err.hidden = false;
+      err.textContent = 'たしかめのパスワードが、上とちがいます';
       return;
     }
     const my = ++this.attempt;

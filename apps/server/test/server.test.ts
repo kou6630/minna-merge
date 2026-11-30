@@ -599,3 +599,24 @@ test('パスワードをまだ決めていない人は、参加証では入れ�
   b.close();
   await room.stop();
 });
+
+test('入る前に、名前が登録されているか・パスワードを決めてあるかを聞ける', async () => {
+  const { room, port } = await startRoom();
+  const a = new Bot(port);
+  await a.join('とうろく');
+  a.close();
+  const ask = async (name: string) => {
+    const b = new Bot(port);
+    await b.ready;
+    b.send({ t: 'hello', protocol: PROTOCOL });
+    b.send({ t: 'acct', name });
+    const r = (await b.waitFor((m) => m.t === 'acct')) as Extract<S2C, { t: 'acct' }>;
+    b.close();
+    return r;
+  };
+  assert.deepEqual([(await ask('とうろく')).exists, (await ask('とうろく')).hasPassword], [true, true]);
+  assert.equal((await ask('いない')).exists, false);
+  room.resetPassword('とうろく');
+  assert.deepEqual([(await ask('とうろく')).exists, (await ask('とうろく')).hasPassword], [true, false]);
+  await room.stop();
+});

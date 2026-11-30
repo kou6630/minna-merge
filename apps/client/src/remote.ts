@@ -8,6 +8,41 @@ import type { Conn, ServerListener } from './conn.ts';
 export { normalizeAddress } from './server-code.ts';
 
 /** サーバーが起きているか、名前と人数を聞く */
+/** その名前が登録されているか・パスワードを決めてあるか（わからなければ null） */
+export function queryAccount(address: string, name: string, ms = 4000): Promise<{ exists: boolean; hasPassword: boolean } | null> {
+  return new Promise((resolve) => {
+    let ws: WebSocket;
+    try {
+      ws = new WebSocket(address);
+    } catch {
+      resolve(null);
+      return;
+    }
+    const done = (v: { exists: boolean; hasPassword: boolean } | null) => {
+      clearTimeout(t);
+      ws.onclose = ws.onerror = ws.onmessage = null;
+      try {
+        ws.close();
+      } catch {
+        /* noop */
+      }
+      resolve(v);
+    };
+    const t = setTimeout(() => done(null), ms);
+    ws.onopen = () => {
+      ws.send(JSON.stringify({ t: 'hello', protocol: PROTOCOL } satisfies C2S));
+      ws.send(JSON.stringify({ t: 'acct', name } satisfies C2S));
+    };
+    ws.onmessage = (e) => {
+      const m = JSON.parse(String(e.data)) as S2C;
+      if (m.t === 'acct') done({ exists: m.exists, hasPassword: m.hasPassword });
+      if (m.t === 'denied') done(null);
+    };
+    ws.onerror = () => done(null);
+    ws.onclose = () => done(null);
+  });
+}
+
 export function probe(address: string, ms = 3000): Promise<ServerInfo | null> {
   return new Promise((resolve) => {
     let ws: WebSocket;

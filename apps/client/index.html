@@ -33,14 +33,17 @@
     <div id="joinDlg" class="modal" hidden>
       <form id="joinForm" class="modal-card join-card">
         <div class="join-title"><b id="joinServer"></b> に入る</div>
-        <label class="field">なまえ<input id="joinName" maxlength="12" autocomplete="off" /></label>
-        <label class="field">パスワード<input id="joinPass" type="password" autocomplete="current-password" maxlength="13" placeholder="半角の英字と数字 5〜13文字" /></label>
+        <div id="joinMode" class="join-mode">ログイン</div>
+        <label class="field">なまえ<input id="joinName" maxlength="12" autocomplete="username" /></label>
+        <p id="joinNameNote" class="join-hint" hidden>前に遊んでいた名前です。データを守るため、名前は変えられません</p>
+        <label class="field"><span id="joinPassLabel">パスワード</span><input id="joinPass" type="password" autocomplete="current-password" maxlength="13" placeholder="半角の英字と数字 5〜13文字" /></label>
+        <label id="joinPass2Field" class="field" hidden>もう一度<input id="joinPass2" type="password" autocomplete="new-password" maxlength="13" placeholder="同じパスワードをもう一度" /></label>
         <p id="joinErr" class="join-err" hidden></p>
         <div class="join-btns">
           <button id="joinCancel" class="btn btn-sub" type="button">もどる</button>
-          <button class="btn" type="submit">入る</button>
+          <button id="joinSubmit" class="btn" type="submit">入る</button>
         </div>
-        <p class="join-note">はじめての名前なら、このパスワードで登録されます（半角の英字と数字を両方入れて5〜13文字）。前から遊んでいる人は、ここで決めたパスワードが次からのパスワードになります。忘れたらサーバーの持ち主に言ってください</p>
+        <p id="joinNote" class="join-note">パスワードを忘れたら、サーバーの持ち主に言ってください</p>
       </form>
     </div>
 
@@ -72,7 +75,7 @@
         <b>商店街</b>
         <span id="storyBadge" class="story-badge" hidden>!</span>
       </button>
-      <button id="shopBtn" class="pill shop-entry" type="button" title="みんなのショップ" hidden>
+      <button id="shopBtn" class="pill pill-btn shop-entry" type="button" title="みんなのショップ" hidden>
         <img src="assets/ui/shop.png" alt="" class="ic" />
         <b>ショップ</b>
       </button>

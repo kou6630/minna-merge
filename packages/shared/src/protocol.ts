@@ -15,7 +15,9 @@ export type C2S =
   | { t: 'resync' }
   | { t: 'ping'; at: number }
   /** みんなのショップ: view = 並んでいる物を見る / put = 倉庫の slot の物を price コインで出品 / cancel・buy = 出品 id */
-  | { t: 'shop'; op: 'view' | 'put' | 'cancel' | 'buy'; slot?: number; price?: number; id?: number };
+  | { t: 'shop'; op: 'view' | 'put' | 'cancel' | 'buy'; slot?: number; price?: number; id?: number }
+  /** 入る前に、その名前が登録されているか・パスワードを決めてあるかを聞く（入る画面の出し分け用） */
+  | { t: 'acct'; name: string };
 
 /** ショップに並ぶ1品 */
 export type ShopOffer = { id: number; seller: string; sellerName: string; kind: number; price: number };
@@ -58,6 +60,7 @@ export type S2C =
   | { t: 'welcome'; now: number; world: WorldJson; online: string[] }
   | Batch
   | { t: 'pong'; at: number; now: number }
+  | { t: 'acct'; name: string; exists: boolean; hasPassword: boolean }
   /** ショップの中身。offers = 買える物（自分の以外から最大10個、20分ごとに入れかわる）、mine = 自分の出品、msg = 結果の知らせ */
   | { t: 'shop'; offers: ShopOffer[]; mine: ShopOffer[]; refreshAt: number; ok?: boolean; msg?: string };
 
