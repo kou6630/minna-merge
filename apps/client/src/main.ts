@@ -7,6 +7,7 @@ import { Board, CELL, playerColor } from './board.ts';
 import { preloadStoryAssets } from './story-iso.ts';
 import { Tutorial } from './tutorial.ts';
 import { ShopUi } from './shop-ui.ts';
+import { CardUi, cardTestMode } from './cards-ui.ts';
 import { RemoteServer } from './remote.ts';
 import { loadManifest, loadTextures } from './assets.ts';
 import type { Conn } from './conn.ts';
@@ -204,6 +205,11 @@ async function boot(conn: Conn, opts?: { previewMode?: boolean }) {
   let tutorial: Tutorial | undefined;
   // みんなのショップ（サーバーでだけ使える）
   const shop = new ShopUi(conn instanceof RemoteServer ? conn : null, () => conn.player, (k) => hud.img(k), (t) => hud.toast(t));
+  // カード集めイベント（ひとりで練習の ?cardtest では、今日からイベント中にする）
+  if (!(conn instanceof RemoteServer) && new URLSearchParams(location.search).has('cardtest')) cardTestMode(Date.now());
+  const cardUi = new CardUi(conn, () => conn.player, (k) => hud.img(k), (t, ms) => hud.reina(t, ms), (t) => hud.toast(t));
+  // 開発中だけ: 演出の確認用に、コンソールから cardUi を触れるようにする
+  if (import.meta.env.DEV) (window as unknown as { cardUi: CardUi }).cardUi = cardUi;
   const story = new StoryUi(conn, { previewMode: opts?.previewMode, onToast: (m) => hud.toast(m) });
   // ストーリーの会話・報酬の画面が出ている間は、レベルアップ画面を待たせて、そのあとに出す
   hud.holdLevelUps = () => story.busy();
@@ -354,6 +360,8 @@ async function boot(conn: Conn, opts?: { previewMode?: boolean }) {
       }
       hud.update(conn.player);
       shop.refresh();
+      cardUi.onEvents(events, conn.me);
+      cardUi.refresh();
       refreshOrders();
       story.onEvents(events, conn.player);
       hud.refresh(conn.world);
@@ -363,6 +371,7 @@ async function boot(conn: Conn, opts?: { previewMode?: boolean }) {
       if (action.t === 'undoSell') hud.undoFailed();
       if (action.t === 'refillGen' || action.t === 'buyEnergy') done('gem');
       input.onReject(action);
+      cardUi.onReject(action);
       story.onReject(action);
       hud.toast(text);
       // スタミナ切れ: そのままジェムで回復できる画面を出す
@@ -389,7 +398,7 @@ async function boot(conn: Conn, opts?: { previewMode?: boolean }) {
   // アップデート記念のプレゼントを、レイナがお知らせ（そのブラウザで1回。チュートリアルやストーリーが出ていないときに）
   const noticeTimer = window.setInterval(() => {
     const p = conn.player;
-    if (!p || document.querySelector('.tut') || document.querySelector('.reina-note') || document.getElementById('storyView')?.hidden === false) return;
+    if (!p || document.querySelector('.tut') || document.querySelector('.reina-note') || document.getElementById('storyView')?.hidden === false || document.getElementById('cardReveal')?.hidden === false) return;
     const g = UPDATE_GIFTS.find((x) => (p.grants ?? []).includes(x.id) && !noticeSeen(p.id, x.id));
     if (!g) return clearInterval(noticeTimer);
     markNotice(p.id, g.id);
@@ -419,7 +428,10 @@ async function boot(conn: Conn, opts?: { previewMode?: boolean }) {
 
 // 2回押しても、ゲームは1回だけ始める
 let started = false;
-new Title((c) => {
+// スロット（まだ公開しない。開発中のパソコンでだけ ?slot で開く。公開サイトでは開かない）
+const SLOT_PAGE = import.meta.env.DEV && new URLSearchParams(location.search).has('slot');
+if (SLOT_PAGE) void import('./slot/ui.ts').then((m) => m.startSlot());
+else new Title((c) => {
   if (started) return;
   started = true;
   $('title').hidden = true;
@@ -431,6 +443,8 @@ new Title((c) => {
     void boot(conn, { previewMode: true }).finally(done);
     return;
   }
+  // カード集めのおためし（?cardtest）: 盤面を作る前にイベント中にしておく（入ったときの「ゲームに入る」・木のパックがすぐ入るように）
+  if (c === 'solo' && new URLSearchParams(location.search).has('cardtest')) cardTestMode(Date.now());
   const conn = c === 'solo' ? new LocalServer('me', savedName() || 'ひとり') : c;
   void boot(conn).finally(done);
 });

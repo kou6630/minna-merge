@@ -721,6 +721,95 @@ def main():
                 (OUT / "ui").mkdir(parents=True, exist_ok=True)
                 fit(pieces[0], 160).save(OUT / "ui" / "shopbox.png", optimize=True)
                 manifest["icons"]["shopbox"] = "assets/ui/shopbox.png"
+            elif name in ("ui-pack-wood", "ui-pack-silver", "ui-pack-gold", "ui-cardback", "ui-cards"):
+                a = np.asarray(Image.open(path).convert("RGB"))
+                pieces = [cutout(a)]
+                (OUT / "ui").mkdir(parents=True, exist_ok=True)
+                key = name[3:]
+                fit(pieces[0], 128 if key == "cards" else 360).save(OUT / "ui" / f"{key}.png", optimize=True)
+                manifest["icons"][key] = f"assets/ui/{key}.png"
+            elif name.startswith("slot-"):
+                # スロット: 絵柄・キャラは切り抜き png、液晶の背景は 16:9 の webp
+                key = name[5:]
+                (OUT / "slot").mkdir(parents=True, exist_ok=True)
+                im = Image.open(path).convert("RGB")
+                if key.startswith("fac-"):
+                    im = im.resize((512, 512), Image.LANCZOS)
+                    im.save(OUT / "slot" / f"{key}.webp", quality=84)
+                    pieces = [im.convert("RGBA")]
+                elif key.startswith("mem-"):
+                    # 回想: 液晶と同じ 横4：縦3
+                    w, h = im.size
+                    cw = round(h * 4 / 3)
+                    im = im.crop(((w - cw) // 2, 0, (w - cw) // 2 + cw, h)).resize((1024, 768), Image.LANCZOS)
+                    im.save(OUT / "slot" / f"{key}.webp", quality=86)
+                    pieces = [im.convert("RGBA")]
+                elif key == "panel":
+                    w, h = im.size
+                    ch = round(h * 0.65)
+                    im = im.crop((0, 0, w, ch)).resize((1200, round(1200 * ch / w)), Image.LANCZOS)
+                    im.save(OUT / "slot" / "panel.webp", quality=88)
+                    pieces = [im.convert("RGBA")]
+                elif key == "an-cake-bg":
+                    im = im.resize((1200, 600), Image.LANCZOS)
+                    im.save(OUT / "slot" / "an-cake-bg.webp", quality=86)
+                    pieces = [im.convert("RGBA")]
+                elif key == "an-misaki-sheet":
+                    pieces = cut_sheet_chroma(path, [3, 3], "green")
+                    for idx, p in enumerate(pieces):
+                        fit(p, 520).save(OUT / "slot" / f"an-misaki-{idx}.png", optimize=True)
+                elif key == "an-cake-prop":
+                    pieces = cut_sheet_chroma(path, [2, 2], "blue")
+                    for nm, p in zip(["whole", "tilt", "splat", "berry"], pieces):
+                        fit(p, 420 if nm != "berry" else 160).save(OUT / "slot" / f"an-cake-{nm}.png", optimize=True)
+                elif key == "an-cake-table":
+                    pieces = [cutout_chroma(np.asarray(im), "blue")]
+                    fit(pieces[0], 520).save(OUT / "slot" / "an-cake-table.png", optimize=True)
+                elif key.startswith("lcd-") or key.startswith("ep-"):
+                    # 液晶・連続演出シーンは 横4：縦3（まん中を切り出す）
+                    w, h = im.size
+                    cw = round(h * 4 / 3)
+                    im = im.crop(((w - cw) // 2, 0, (w - cw) // 2 + cw, h)).resize((1024, 768), Image.LANCZOS)
+                    im.save(OUT / "slot" / f"{key}.webp", quality=86)
+                    pieces = [im.convert("RGBA")]
+                else:
+                    pieces = [cutout(np.asarray(im))]
+                    fit(pieces[0], 256 if key.startswith("sym-") else 640).save(OUT / "slot" / f"{key}.png", optimize=True)
+            elif name.startswith("fx-"):
+                # カード開封の特別演出（3D）: 背景は webp、切り抜きは png
+                key = name[3:]
+                (OUT / "fx").mkdir(parents=True, exist_ok=True)
+                im = Image.open(path).convert("RGB")
+                if key in ("garden-wide", "town-wide"):
+                    im = im.resize((1536, 1024), Image.LANCZOS)
+                    im.save(OUT / "fx" / f"{key}.webp", quality=86)
+                    pieces = [im.convert("RGBA")]
+                elif key in ("garden", "town"):
+                    im = im.resize((1024, 1536), Image.LANCZOS)
+                    im.save(OUT / "fx" / f"{key}.webp", quality=86)
+                    pieces = [im.convert("RGBA")]
+                else:
+                    pieces = [cutout(np.asarray(im))]
+                    if key in ("maple", "leaf"):
+                        # 葉のすき間に閉じこめられた白い背景も消す（もみじに白い所はない）
+                        q = np.asarray(pieces[0]).astype(np.float32)
+                        mn = q[:, :, :3].min(axis=2)
+                        sat = q[:, :, :3].max(axis=2) - mn
+                        k = np.clip((255 - mn) / 40, 0, 1) * np.clip(sat / 40 + (255 - mn) / 60, 0, 1)
+                        q[:, :, 3] *= np.clip(k, 0, 1)
+                        pieces = [Image.fromarray(q.astype(np.uint8), "RGBA")]
+                    fit(pieces[0], {"lantern": 512, "maple": 640, "leaf": 128}[key]).save(OUT / "fx" / f"{key}.png", optimize=True)
+            elif name.startswith("card-"):
+                # カードの一枚絵: まん中を 5:7 に切って、360x504 の webp にする
+                im = Image.open(path).convert("RGB")
+                w, h = im.size
+                cw, ch = (w, round(w * 7 / 5)) if w * 7 / 5 <= h else (round(h * 5 / 7), h)
+                # 下は星が重なるので、上を多めに残す
+                x0, y0 = (w - cw) // 2, (h - ch) // 4
+                im = im.crop((x0, y0, x0 + cw, y0 + ch)).resize((360, 504), Image.LANCZOS)
+                (OUT / "cards").mkdir(parents=True, exist_ok=True)
+                im.save(OUT / "cards" / f"{name[5:]}.webp", quality=88)
+                pieces = [im.convert("RGBA")]
             elif name == "ui-shop":
                 a = np.asarray(Image.open(path).convert("RGB"))
                 pieces = [cutout(a)]
@@ -851,7 +940,7 @@ def main():
                 im = cutout_chroma(np.asarray(Image.open(path).convert("RGB")), "blue")
                 im = im.resize((1024, 1024), Image.LANCZOS)
                 im.save(OUT / "story" / "iso" / f"plaza_{name.split('-')[-1]}.png", optimize=True)
-                pieces = [im]
+                pieces = [im.convert("RGBA")]
             elif name.startswith(("r21-", "r26-")) and name in BOX_SHEETS:
                 # 11〜20章・21〜25章: 型紙の箱・床板の位置（make_refs.py と同じ計算）から、置き方（足元の手前の角と拡大率）を決める。
                 # 絵の下の線を測って決めない（テーブルと椅子のような組でも、型紙の場所にぴったり置ける）。

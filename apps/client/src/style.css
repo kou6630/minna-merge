@@ -49,9 +49,194 @@ html, body {
 .btn-big { font-size: 22px; padding: 10px 28px; }
 
 /* タイトル */
-.reina-note { position: fixed; z-index: 12; cursor: pointer; animation: reina-in 0.3s ease-out; }
+.reina-note { position: fixed; z-index: 16; cursor: pointer; animation: reina-in 0.3s ease-out; }
 @keyframes reina-in { from { opacity: 0; margin-bottom: -12px; } }
 .shop-entry .ic { width: 26px; height: 26px; object-fit: contain; }
+/* ---- カード集め ---- */
+.card-entry { position: relative; }
+.card-entry-ic { width: 26px; height: 26px; object-fit: contain; }
+.shop-head > .card-entry-ic { width: 40px; height: 40px; }
+.modal-card.card-box { width: min(760px, calc(100vw - 24px)); text-align: left; }
+.cstar { color: #c98a00; font-weight: 800; }
+.cmission { display: grid; grid-template-columns: 26px 1fr 110px 56px; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 10px; background: #fff8ec; border: 2px solid #e5d3b5; margin: 4px 0; font-size: 13px; }
+.cmission.done { background: #eaf8df; border-color: #9fd17a; }
+.cmission small { text-align: right; font-weight: 700; }
+.cbar { height: 10px; border-radius: 6px; background: #eadfcd; overflow: hidden; }
+.cbar i { display: block; height: 100%; background: linear-gradient(90deg, #ffcf5a, #ff9f3a); }
+.cmission.done .cbar i { background: #7cc35a; }
+.cpack-ic { display: inline-block; width: 18px; height: 32px; background: center / contain no-repeat; vertical-align: middle; flex: none; }
+.cpack-ic.big { width: 62px; height: 112px; filter: drop-shadow(0 5px 4px rgba(74, 47, 29, 0.35)); transition: transform 0.2s; }
+.cpack:hover .cpack-ic.big { transform: translateY(-4px) rotate(-4deg); }
+.cpack-ic.wood { background-image: url(/assets/ui/pack-wood.png?v=20261202); }
+.cpack-ic.silver { background-image: url(/assets/ui/pack-silver.png?v=20261202); }
+.cpack-ic.gold { background-image: url(/assets/ui/pack-gold.png?v=20261202); }
+.cpacks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.cpack { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 6px; background: #fff8ec; border: 2px solid #e5d3b5; border-radius: 12px; }
+.cpack-n { font-weight: 800; font-size: 18px; }
+.cset { margin: 10px 0; padding: 8px; border-radius: 12px; background: #fffaf2; border: 2px solid #e5d3b5; }
+.cset.done { background: #f0fae8; border-color: #9fd17a; }
+.cset-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 6px; }
+.cset-head small { flex-basis: 100%; font-size: 12px; opacity: 0.8; }
+.clevel { font-size: 11px; font-weight: 800; border-radius: 8px; padding: 1px 7px; color: #fff; }
+.clevel.easy { background: #6cbf4a; } .clevel.normal { background: #3f8fd6; } .clevel.hard { background: #e0812a; } .clevel.top { background: #b04ad0; }
+.ctrade { display: grid; grid-template-columns: 1fr auto 120px; align-items: center; gap: 8px; padding: 8px; margin: 4px 0; border-radius: 10px; background: #fff8ec; border: 2px solid #e5d3b5; font-size: 13px; }
+.cgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
+.cgrid.reveal { grid-template-columns: repeat(auto-fit, minmax(84px, 110px)); justify-content: center; margin: 12px 0; }
+/* カードの枠と名前のプレートは、レア度ごとに同じ形 */
+.ccard { position: relative; display: flex; padding: 4px; border-radius: 10px; border: 3px solid; aspect-ratio: 5 / 7; container-type: inline-size; }
+.ccard-art { position: relative; flex: 1; display: grid; place-items: center; border-radius: 6px; overflow: hidden; background: radial-gradient(circle at 50% 38%, #fff 0%, #fff6e6 60%, #f3e2c4 100%); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.15); }
+.ccard-art img { width: 84%; height: 84%; object-fit: contain; margin-bottom: 14%; }
+.ccard-art.full img { width: 100%; height: 100%; object-fit: cover; margin: 0; }
+.ccard-art.todo { background: repeating-linear-gradient(45deg, #fff, #fff 6px, #f3ede3 6px, #f3ede3 12px); }
+/* 名前はカーソルを合わせたときだけ出す */
+.ccard[data-name]:hover::after { content: attr(data-name); position: absolute; left: 50%; bottom: calc(100% + 4px); transform: translateX(-50%); z-index: 6; white-space: nowrap; background: var(--ink); color: #fff; font-size: 12px; font-weight: 800; padding: 3px 9px; border-radius: 8px; pointer-events: none; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3); }
+.ccard-stars { position: absolute; left: 0; right: 0; bottom: 0; padding: 14% 0 3%; text-align: center; font-size: clamp(9px, 15cqw, 22px); line-height: 1; letter-spacing: -0.06em; color: #ffd21f; background: linear-gradient(180deg, transparent, rgba(40, 22, 8, 0.55)); text-shadow: 0 0 2px #7a4a00, 0 1px 0 #7a4a00, 0 0 6px rgba(255, 200, 40, 0.8); pointer-events: none; }
+.ccard-n { position: absolute; top: -6px; right: -6px; background: var(--ink); color: #fff; border-radius: 9px; font-size: 10px; padding: 1px 5px; }
+.ccard-new { position: absolute; top: -8px; left: -6px; background: #ff4d6d; color: #fff; border-radius: 8px; font-size: 10px; font-weight: 800; padding: 1px 6px; }
+.ccard.s1 { background: linear-gradient(180deg, #d9a066, #a86b35); border-color: #6e4321; }
+.ccard.s2 { background: linear-gradient(180deg, #8fc0f0, #3d6fae); border-color: #9aa7b6; }
+.ccard.s3 { background: linear-gradient(180deg, #a7dc74, #4f9a35); border-color: #b9c4b0; }
+.ccard.s4 { background: linear-gradient(180deg, #ffe680, #d49a14); border-color: #9a6a00; box-shadow: 0 0 8px rgba(255, 196, 40, 0.7); }
+.ccard.s5 { background: linear-gradient(135deg, #ff9ad5, #ffd36e, #8ef0c0, #8ec5ff, #c99bff); background-size: 300% 300%; border-color: #fff; box-shadow: 0 0 12px rgba(200, 140, 255, 0.9); animation: cshine 4s linear infinite; }
+@keyframes cshine { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; } }
+.ccard.none { filter: grayscale(1) brightness(1.15); opacity: 0.45; }
+.ccard.none .ccard-art img { filter: brightness(0); opacity: 0.35; }
+.ccard.none .ccard-art.full img { filter: grayscale(1) brightness(0.35); opacity: 1; }
+.ccard.pickable { cursor: pointer; }
+.ccard.pickable:hover { transform: translateY(-3px); }
+.ccard.pickable.short { opacity: 0.45; }
+.ccard.pickable.sel { outline: 4px solid #ff9d2e; outline-offset: 2px; transform: translateY(-3px); }
+.cpick-bar { position: sticky; bottom: -2px; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; padding: 10px; border-radius: 12px; background: #fff3dc; border: 2px solid #e5bf86; box-shadow: 0 -4px 12px rgba(80, 50, 20, 0.15); font-size: 13px; }
+.cpick-bar b { flex: 1 1 180px; }
+.cpick-bar .btn-sub { margin-top: 0; }
+.cbadge { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; align-items: center; margin: 6px 0 10px; padding: 10px 12px; border-radius: 14px; background: linear-gradient(135deg, #fff6d6, #ffe08a); border: 2px solid #e7b740; box-shadow: 0 2px 8px rgba(160, 110, 20, 0.25); }
+.cbadge-medal { grid-row: span 2; font-size: 34px; line-height: 1; }
+.cbadge small { color: #7a5a20; }
+.ccard.flip { animation: cflip 0.5s ease-out both; }
+.ccard.s5.flip { animation: cflip 0.5s ease-out both, cshine 4s linear infinite; }
+@keyframes cflip { from { transform: rotateY(90deg) scale(0.6); opacity: 0; } to { transform: none; opacity: 1; } }
+/* ===== パックを開ける演出（transform と opacity だけを動かして軽くする） ===== */
+.pk-stage { position: fixed; inset: 0; z-index: 30; overflow: hidden; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+  --T: 0.11; --ph: min(50vh, 380px); --glow: #fff3c4; --glow2: #ffcf5a; }
+.pk-stage[data-best='4'] { --glow: #fff0a8; --glow2: #ffb21f; }
+.pk-stage[data-best='m'] { --glow: #ffe8b0; --glow2: #ff6fcf; }
+.pk-stage[data-best='5'] { --glow: #ffe9ff; --glow2: #b98cff; }
+/* 当たりの予告: 破れ目のすき間から光がもれる（★4 は金、★4 以上が2枚は金とピンク、★5 はにじ色） */
+.pk-leak { position: absolute; left: -6%; right: -6%; top: calc(var(--T) * 100% - 4%); height: 8%; opacity: 0; pointer-events: none; border-radius: 50%;
+  background: linear-gradient(90deg, transparent, var(--glow2) 18%, #fff 50%, var(--glow2) 82%, transparent); filter: blur(4px); }
+.pk-stage.leak .pk-leak { animation: pkLeak 0.5s ease-in-out infinite alternate; }
+.pk-halo { position: absolute; inset: 3% 4%; border-radius: 10%; background: var(--glow2); filter: blur(22px); opacity: 0; pointer-events: none; }
+.pk-stage.leak .pk-halo { animation: pkHalo 0.5s ease-in-out infinite alternate; }
+.pk-stage[data-best='m'] .pk-halo { background: linear-gradient(180deg, #ffb21f, #ff6fcf); }
+.pk-stage[data-best='5'] .pk-halo { background: linear-gradient(135deg, #ff8fd0, #ffe066, #7cf0b8, #7cbcff, #c9a2ff); animation: pkHalo 0.35s ease-in-out infinite alternate, pkHueOnly 1.2s linear infinite; }
+.pk-stage.torn .pk-halo { display: none; }
+.pk-stage[data-best='m'] .pk-leak { background: linear-gradient(90deg, transparent, #ffb21f 15%, #fff 35%, #ff6fcf 50%, #fff 65%, #ffb21f 85%, transparent); }
+.pk-stage[data-best='5'] .pk-leak { height: 9%; background: linear-gradient(90deg, transparent, #ff8fd0, #ffe066, #fff, #7cf0b8, #7cbcff, transparent); animation: pkLeak 0.35s ease-in-out infinite alternate, pkHue 1.2s linear infinite; }
+.pk-stage.torn .pk-leak { display: none; }
+/* ★5: まわりが暗くなって、パックが少し前に出る */
+.pk-stage.charge5 .pk-bg { filter: brightness(0.45); transition: filter 0.8s; }
+.pk-stage.charge5 .pk-tilt { scale: 1.08; transition: scale 1.4s ease-out; }
+/* パックから広がる光の輪（★4 以上が2枚: 当たりの数だけ。★5: 何度も） */
+.pk-waves { position: absolute; inset: 0; z-index: 4; pointer-events: none; overflow: hidden; }
+.pk-waves i.wv { position: absolute; left: 50%; top: 44%; width: calc(var(--ph) * 0.8); aspect-ratio: 1; margin: calc(var(--ph) * -0.4) 0 0 calc(var(--ph) * -0.4); border-radius: 50%;
+  border: 5px solid var(--glow2); box-shadow: 0 0 26px var(--glow2), inset 0 0 26px var(--glow2); opacity: 0; animation: pkWave 0.8s ease-out forwards; }
+.pk-stage[data-best='5'] .pk-waves i.wv { border-color: #fff; animation: pkWave 0.8s ease-out forwards, pkHue 0.8s linear infinite; box-shadow: 0 0 30px #ff8fd0, inset 0 0 30px #7cbcff; }
+/* ★5: 紙ふぶき */
+.pk-waves i.cf { position: absolute; left: var(--x); top: -24px; width: 9px; height: 15px; border-radius: 2px; background: var(--c); opacity: 0.95;
+  animation: pkFall var(--d) cubic-bezier(0.3, 0.2, 0.6, 1) var(--w) forwards; }
+/* 画面いっぱいの白（★5 の破れた瞬間・★5 のカードがめくれた瞬間） */
+.pk-white { position: absolute; inset: 0; z-index: 7; background: radial-gradient(circle at 50% 40%, #fff 40%, #fff6ff 100%); opacity: 0; pointer-events: none; }
+.pk-stage[data-best='5'].torn .pk-white { animation: pkWhite 1.1s ease-out; }
+.pk-3d { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 8; display: block; touch-action: none; }
+.pk-veil { position: absolute; inset: 0; z-index: 9; pointer-events: none; }
+.pk-hit { position: absolute; inset: 0; z-index: 6; pointer-events: none; background: radial-gradient(circle at var(--hx) var(--hy), #fff 0%, var(--hc) 22%, transparent 60%); animation: pkFlash 0.6s ease-out forwards; }
+.pk-stage[data-best='m'] .pk-rays { background: repeating-conic-gradient(from 0deg, #ffc94dcc 0deg 5deg, transparent 5deg 12deg, #ff6fcfcc 12deg 17deg, transparent 17deg 24deg); }
+.pk-bg { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 42%, #3d3163 0%, #1b1530 55%, #0b0814 100%); opacity: 0; transition: opacity 0.35s; }
+.pk-stage.on .pk-bg { opacity: 1; }
+.pk-flash { position: absolute; inset: 0; background: radial-gradient(circle at 50% 30%, #fff 0%, var(--glow) 30%, transparent 72%); opacity: 0; pointer-events: none; z-index: 6; }
+.pk-stage.torn .pk-flash { animation: pkFlash 0.55s ease-out; }
+/* パック本体。--img に絵、--clipT / --clipB にギザギザの破れ目 */
+.pk-pack { position: absolute; left: 50%; top: 44%; height: var(--ph); width: calc(var(--ph) * 0.54); transform: translate(-50%, -50%); z-index: 3; perspective: 900px; cursor: pointer; opacity: 0; }
+.pk-stage.on .pk-pack { animation: pkDrop 0.75s cubic-bezier(0.2, 1.3, 0.4, 1) both; }
+.pk-tilt { position: absolute; inset: 0; transform-style: preserve-3d; will-change: transform; }
+.pk-stage.on .pk-tilt { animation: pkFloat 3.4s ease-in-out 0.75s infinite; }
+.pk-stage.shake .pk-tilt { animation: pkShake 0.1s linear infinite; }
+.pk-stage.torn .pk-tilt { animation: pkPop 0.4s ease-out; }
+.pk-body, .pk-top, .pk-sheen { position: absolute; inset: 0; background: var(--img) center / 100% 100% no-repeat; }
+.pk-body { clip-path: var(--clipB); filter: drop-shadow(0 16px 14px rgba(0, 0, 0, 0.5)); }
+.pk-top { clip-path: var(--clipT); transform-origin: 80% 10%; }
+.pk-stage.torn .pk-top { animation: pkTop 0.9s cubic-bezier(0.3, 0.6, 0.4, 1) forwards; }
+/* つやの光がすっと走る（パックの形で切り抜く） */
+.pk-sheen { background: linear-gradient(105deg, transparent 38%, rgba(255, 255, 255, 0.85) 50%, transparent 62%) 0 0 / 300% 100% no-repeat;
+  -webkit-mask: var(--img) center / 100% 100% no-repeat; mask: var(--img) center / 100% 100% no-repeat; mix-blend-mode: overlay; animation: pkSheen 2.8s ease-in-out 0.8s infinite; pointer-events: none; }
+.pk-stage.torn .pk-sheen { display: none; }
+/* 破れたところからあふれる光 */
+.pk-glow, .pk-rays { position: absolute; left: 50%; top: calc(var(--T) * 100%); pointer-events: none; opacity: 0; }
+.pk-glow { width: 260%; aspect-ratio: 1; margin: -130% 0 0 -130%; border-radius: 50%; z-index: 4;
+  background: radial-gradient(circle, #fff 0%, var(--glow) 14%, color-mix(in srgb, var(--glow2) 50%, transparent) 32%, transparent 62%); transform: scale(0.1); mix-blend-mode: screen; }
+.pk-rays { width: 520%; aspect-ratio: 1; margin: -260% 0 0 -260%; border-radius: 50%; z-index: -1;
+  background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--glow2) 60%, transparent) 0deg 5deg, transparent 5deg 15deg);
+  -webkit-mask: radial-gradient(circle, #000 6%, transparent 60%); mask: radial-gradient(circle, #000 6%, transparent 60%); transform: scale(0.2); }
+.pk-stage[data-best='5'] .pk-rays { background: repeating-conic-gradient(from 0deg, #ff8fd0cc 0deg 5deg, transparent 5deg 10deg, #ffe066cc 10deg 15deg, transparent 15deg 20deg, #7cf0b8cc 20deg 25deg, transparent 25deg 30deg, #7cbcffcc 30deg 35deg, transparent 35deg 40deg); }
+.pk-stage.torn .pk-glow { animation: pkGlow 1.2s ease-out forwards; }
+.pk-stage.torn .pk-rays { animation: pkRays 0.9s ease-out forwards, pkSpin 16s linear infinite; }
+.pk-stage.out .pk-pack { animation: pkAway 0.6s ease-in forwards; }
+/* 光のつぶ */
+.pk-sparks { position: absolute; left: 50%; top: 44%; z-index: 5; pointer-events: none; }
+.pk-sparks i { position: absolute; left: 0; top: 0; width: 10px; height: 10px; margin: -5px; border-radius: 50%; background: radial-gradient(circle, #fff 25%, var(--glow2) 55%, transparent 70%); opacity: 0;
+  animation: pkSpark var(--d) cubic-bezier(0.1, 0.7, 0.3, 1) var(--w) forwards; will-change: transform, opacity; }
+.pk-sparks i.st { border-radius: 0; background: #fff; clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%); width: 18px; height: 18px; margin: -9px; }
+.pk-hint { position: absolute; left: 0; right: 0; top: calc(44% + var(--ph) / 2 + 10px); margin: 0; text-align: center; color: #fff; font-weight: 800; font-size: 17px; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.6); opacity: 0; z-index: 5; pointer-events: none; }
+.pk-stage.ready .pk-hint { animation: pkHint 1.4s ease-in-out infinite; }
+/* カード: 裏から表へひっくり返る */
+.pk-cards { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); z-index: 2; display: grid; grid-template-columns: repeat(var(--cols), var(--cw)); gap: 14px 12px; }
+.pk-card { position: relative; width: var(--cw); aspect-ratio: 5 / 7; opacity: 0; perspective: 800px; will-change: transform, opacity; }
+.pk-in { position: absolute; inset: 0; transform-style: preserve-3d; }
+.pk-face, .pk-back { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.pk-back { background: url(/assets/ui/cardback.png?v=20261202) center / 100% 100% no-repeat; border-radius: 10px; box-shadow: 0 8px 14px rgba(0, 0, 0, 0.5); }
+.pk-face { transform: rotateY(180deg); }
+.pk-face .ccard { position: absolute; inset: 0; aspect-ratio: auto; box-shadow: 0 8px 14px rgba(0, 0, 0, 0.5); }
+.pk-card .ccard-new { z-index: 3; top: -11px; left: -9px; font-size: 13px; padding: 2px 9px; border: 2px solid #fff; box-shadow: 0 2px 0 #b3263f, 0 0 12px rgba(255, 77, 109, 0.9); transform: scale(0); }
+.pk-card.shown .ccard-new { animation: pkNew 0.5s cubic-bezier(0.3, 1.8, 0.5, 1) 0.1s forwards, pkNewBob 1.6s ease-in-out 0.7s infinite; }
+/* ★4・★5 の当たりは、めくった瞬間に光の輪と、ずっと後ろが光る */
+.pk-card.s4 { --rc: #ffd34d; } .pk-card.s5 { --rc: #d9a3ff; }
+.pk-ring { position: absolute; left: 50%; top: 50%; width: 260%; aspect-ratio: 1; margin: -130% 0 0 -130%; border-radius: 50%; pointer-events: none; z-index: -1;
+  background: radial-gradient(circle, transparent 28%, var(--rc) 40%, transparent 56%); opacity: 0; animation: pkRing 0.8s ease-out forwards; }
+.pk-aura { position: absolute; inset: -18%; border-radius: 50%; z-index: -1; opacity: 0; pointer-events: none;
+  background: radial-gradient(ellipse, color-mix(in srgb, var(--rc) 75%, transparent) 0%, transparent 68%); }
+.pk-card.shown .pk-aura { opacity: 1; transition: opacity 0.4s; animation: pkAura 1.8s ease-in-out infinite; }
+.pk-skip { position: absolute; right: 14px; bottom: 14px; z-index: 5; color: #fff; opacity: 0.6; font-size: 13px; pointer-events: none; }
+.pk-foot { position: absolute; left: 0; right: 0; bottom: max(18px, 5vh); z-index: 5; display: flex; flex-direction: column; align-items: center; gap: 6px; color: #fff; text-align: center;
+  opacity: 0; transform: translateY(16px); pointer-events: none; transition: opacity 0.35s, transform 0.35s; }
+.pk-foot b { font-size: 22px; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.6); }
+.pk-foot p { margin: 0; min-height: 1em; font-size: 14px; color: #ffe9a8; }
+.pk-foot .btn { min-width: 150px; }
+.pk-stage.done .pk-foot { opacity: 1; transform: none; pointer-events: auto; }
+@keyframes pkDrop { 0% { opacity: 0; transform: translate(-50%, -50%) translateY(-60vh) rotate(-10deg); } 70% { opacity: 1; } 100% { opacity: 1; transform: translate(-50%, -50%); } }
+@keyframes pkFloat { 0%, 100% { transform: translateY(0) rotateY(-14deg) rotateX(5deg); } 50% { transform: translateY(-10px) rotateY(14deg) rotateX(-3deg); } }
+@keyframes pkShake { 0% { transform: translate(0, 0) rotate(0); } 25% { transform: translate(calc(-4px * var(--sa, 1)), 1px) rotate(calc(-2deg * var(--sa, 1))); } 50% { transform: translate(calc(3px * var(--sa, 1)), -2px) rotate(calc(1deg * var(--sa, 1))); } 75% { transform: translate(calc(4px * var(--sa, 1)), 2px) rotate(calc(2deg * var(--sa, 1))); } 100% { transform: translate(0, 0) rotate(0); } }
+@keyframes pkHalo { from { opacity: 0.45; transform: scale(1.02); } to { opacity: 0.95; transform: scale(1.1); } }
+@keyframes pkHueOnly { to { filter: blur(22px) hue-rotate(360deg); } }
+@keyframes pkLeak { from { opacity: 0.35; transform: scaleX(0.85); } to { opacity: 1; transform: scaleX(1.05); } }
+@keyframes pkHue { to { filter: blur(5px) hue-rotate(360deg); } }
+@keyframes pkWave { 0% { opacity: 1; transform: scale(0.4); } 100% { opacity: 0; transform: scale(2.6); } }
+@keyframes pkFall { to { transform: translate(var(--dx), 112vh) rotate(var(--r)); } }
+@keyframes pkWhite { 0% { opacity: 0; } 12% { opacity: 1; } 40% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes pkPop { 0% { transform: scale(1.06, 0.94); } 100% { transform: none; } }
+@keyframes pkSheen { 0% { background-position: 100% 0; } 55%, 100% { background-position: -50% 0; } }
+@keyframes pkTop { 0% { transform: none; } 15% { transform: translate(4%, -2%) rotate(5deg); } 100% { transform: translate(90%, -160%) rotate(70deg); opacity: 0; } }
+@keyframes pkFlash { 0% { opacity: 0; } 20% { opacity: 0.85; } 100% { opacity: 0; } }
+@keyframes pkGlow { 0% { opacity: 0; transform: scale(0.1); } 25% { opacity: 1; transform: scale(1.1); } 100% { opacity: 0.9; transform: scale(0.85); } }
+@keyframes pkRays { 0% { opacity: 0; transform: scale(0.2); } 100% { opacity: 1; transform: scale(1); } }
+@keyframes pkSpin { to { rotate: 360deg; } }
+@keyframes pkAway { from { opacity: 1; transform: translate(-50%, -50%); } to { opacity: 0; transform: translate(-50%, -20%) scale(0.85); } }
+@keyframes pkSpark { 0% { opacity: 1; transform: translate(0, 0) scale(var(--s)) rotate(0); } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(0.2) rotate(var(--r)); } }
+@keyframes pkHint { 0%, 100% { opacity: 0.55; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-4px); } }
+@keyframes pkNew { from { transform: scale(0) rotate(-25deg); } to { transform: scale(1) rotate(-8deg); } }
+@keyframes pkNewBob { 0%, 100% { transform: scale(1) rotate(-8deg); } 50% { transform: scale(1.1) rotate(-4deg); } }
+@keyframes pkRing { 0% { opacity: 1; transform: scale(0.3); } 100% { opacity: 0; transform: scale(1.3); } }
+@keyframes pkAura { 0%, 100% { transform: scale(1); opacity: 0.85; } 50% { transform: scale(1.08); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .pk-stage * { animation-duration: 0.01s !important; animation-iteration-count: 1 !important; } }
 .shop-card-box { width: min(640px, calc(100vw - 24px)); max-height: calc(100vh - 40px); overflow-y: auto; }
 .shop-head { display: flex; align-items: center; gap: 8px; font-size: 20px; }
 .shop-head > img { width: 40px; height: 40px; object-fit: contain; }

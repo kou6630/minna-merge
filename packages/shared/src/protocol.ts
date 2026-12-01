@@ -82,7 +82,7 @@ export const DENIED_TEXT: Record<DeniedReason, string> = {
 
 const ACTIONS = new Set([
   'grab', 'drop', 'release', 'tap', 'sell', 'undoSell', 'openGift', 'buyEnergy', 'refillGen', 'takeReward', 'deliver', 'store', 'unstore', 'expand', 'contribute',
-  'storyTask', 'storyStyle', 'storySeen',
+  'storyTask', 'storyStyle', 'storySeen', 'cardOpen', 'cardTrade',
 ]);
 const isInt = (v: unknown): v is number => Number.isInteger(v);
 const isStr = (v: unknown): v is string => typeof v === 'string' && v.length > 0 && v.length <= 64;
@@ -135,6 +135,11 @@ export function parseAction(a: unknown): Action | null {
       return isStr(o.taskId) && isInt(o.choice) ? { t: 'storyStyle', taskId: o.taskId, choice: o.choice } : null;
     case 'storySeen':
       return isInt(o.chapter) ? { t: 'storySeen', chapter: o.chapter } : null;
+    case 'cardOpen':
+      return o.pack === 'wood' || o.pack === 'silver' || o.pack === 'gold' ? { t: 'cardOpen', pack: o.pack } : null;
+    case 'cardTrade':
+      if (o.what === 'silver' || o.what === 'gold') return { t: 'cardTrade', what: o.what };
+      return o.what === 'pick' && isInt(o.card) ? { t: 'cardTrade', what: 'pick', card: o.card } : null;
   }
   return null;
 }

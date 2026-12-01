@@ -6,7 +6,7 @@ import type { IncomingMessage, Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { WebSocketServer, WebSocket } from 'ws';
 import { SHOP_MAX_LISTINGS, SHOP_PRICE_MIN, SHOP_PRICE_MAX, SHOP_VIEW_COUNT, SHOP_REFRESH_MS, isGeneratorKind, isGiftKind, itemName, passwordOk,
-  DENIED_TEXT, ENERGY_MAX, GLOW_COOLDOWN_MS, GLOW_ENERGY, GLOW_HIT_R, PROTOCOL, W, H, WORLD_ORDER_BONUS, addPlayer, syncEnergy, apply, createWorld, defaultStory, expireHolds, extendHold, fromJson,
+  DENIED_TEXT, ENERGY_MAX, cardTrackEvents, GLOW_COOLDOWN_MS, GLOW_ENERGY, GLOW_HIT_R, PROTOCOL, W, H, WORLD_ORDER_BONUS, addPlayer, syncEnergy, apply, createWorld, defaultStory, expireHolds, extendHold, fromJson,
   commonsFromJson, commonsToJson, copyWorldOrder, createCommons, ensureCommonOrders, isOrderFull, mulberry32, parseAction, seeWorld, syncWorldToCommons, toJson,
 } from '@minna/shared';
 import type { ShopOffer, Batch, C2S, Commons, CursorInfo, DeniedReason, GameEvent, Op, Player, RejectReason, S2C, World, WorldOrder } from '@minna/shared';
@@ -431,7 +431,9 @@ export class Room {
       const s = this.player(l.seller);
       if (s) {
         s.coins += l.price;
-        this.queue(l.seller, [], [{ t: 'shopSold', player: l.seller, kind: l.kind, price: l.price, buyer: p.name }], [l.seller]);
+        // 売れたコインも、カード集めの「コインを集める」に数える
+        const evs: GameEvent[] = [{ t: 'shopSold', player: l.seller, kind: l.kind, price: l.price, buyer: p.name }, ...cardTrackEvents(s, 'coins', l.price, Date.now())];
+        this.queue(l.seller, [], evs, [l.seller]);
       }
       this.dirty = true;
       this.log(`ショップ: ${p.name} が ${itemName(l.kind)} を ${l.price} コインで買った`);
@@ -528,7 +530,7 @@ export class Room {
           syncEnergy(p, now);
           p.energy += GLOW_ENERGY;
           if (p.energy >= ENERGY_MAX) p.energyAt = now;
-          this.queue(me, [], [{ t: 'bump', player: me, from: other, energy: GLOW_ENERGY }], [me]);
+          this.queue(me, [], [{ t: 'bump', player: me, from: other, energy: GLOW_ENERGY }, ...cardTrackEvents(p, 'glow', 1, now)], [me]);
         }
         // おたがいのカーソルを送り直す（この2人の間だけ光らなくなる）
         const cur = this.cursors.get(me);
@@ -619,6 +621,9 @@ export class Room {
         if (!q) continue;
         q.coins += WORLD_ORDER_BONUS;
         paid.add(cid);
+        // シャッターのボーナスも、カード集めの「コインを集める」に数える
+        const ce = cardTrackEvents(q, 'coins', WORLD_ORDER_BONUS, Date.now());
+        if (ce.length) this.queue(cid, [], ce, [cid]);
       }
       this.log(`シャッターが開いた: 区画 ${o.block}（${Object.keys(o.contributors).map((id) => this.player(id)?.name ?? '?').join('、')}）`);
     }

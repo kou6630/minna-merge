@@ -277,7 +277,12 @@
   "maxstar": "assets/ui/maxstar.png",
   "gift50": "assets/ui/gift50.png",
   "shop": "assets/ui/shop.png",
-  "shopbox": "assets/ui/shopbox.png"
+  "shopbox": "assets/ui/shopbox.png",
+  "cardback": "assets/ui/cardback.png",
+  "cards": "assets/ui/cards.png",
+  "pack-gold": "assets/ui/pack-gold.png",
+  "pack-silver": "assets/ui/pack-silver.png",
+  "pack-wood": "assets/ui/pack-wood.png"
  },
  "bg": {
   "ground": "assets/bg/ground.jpg",

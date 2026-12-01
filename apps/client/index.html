@@ -75,6 +75,11 @@
         <b>商店街</b>
         <span id="storyBadge" class="story-badge" hidden>!</span>
       </button>
+      <button id="cardBtn" class="pill pill-btn card-entry" type="button" title="カード集め" hidden>
+        <img class="card-entry-ic" src="assets/ui/cards.png?v=20261202" alt="" draggable="false" />
+        <b>カード</b>
+        <span id="cardBadge" class="story-badge" hidden>0</span>
+      </button>
       <button id="shopBtn" class="pill pill-btn shop-entry" type="button" title="みんなのショップ" hidden>
         <img src="assets/ui/shop.png" alt="" class="ic" />
         <b>ショップ</b>
@@ -180,6 +185,48 @@
       </div>
     </div>
 
+    <div id="cardModal" class="modal" hidden>
+      <div class="modal-card shop-card-box card-box" role="dialog" aria-modal="true" aria-labelledby="cardTitle">
+        <div class="shop-head">
+          <img class="card-entry-ic" src="assets/ui/cards.png?v=20261202" alt="" draggable="false" />
+          <b id="cardTitle">カード集め</b>
+          <span class="shop-coins cstar">★ <b id="cardStars">0</b></span>
+          <button id="cardClose" class="icon-btn book-close" type="button" title="閉じる">×</button>
+        </div>
+        <div class="shop-tabs">
+          <button id="cardTab-mission" class="shop-tab on" type="button">ミッション</button>
+          <button id="cardTab-pack" class="shop-tab" type="button">パック</button>
+          <button id="cardTab-album" class="shop-tab" type="button">アルバム</button>
+          <button id="cardTab-trade" class="shop-tab" type="button">交換所</button>
+        </div>
+        <div id="cardBody"></div>
+      </div>
+    </div>
+    <div id="cardReveal" class="pk-stage" hidden>
+      <div class="pk-bg"></div>
+      <div class="pk-flash"></div>
+      <div class="pk-white"></div>
+      <div id="pkWaves" class="pk-waves"></div>
+      <div id="pkPack" class="pk-pack">
+        <div class="pk-rays"></div>
+        <div class="pk-glow"></div>
+        <div class="pk-tilt">
+          <div class="pk-halo"></div>
+          <div class="pk-body"></div>
+          <div class="pk-top"></div>
+          <div class="pk-sheen"></div>
+          <div class="pk-leak"></div>
+        </div>
+      </div>
+      <div id="pkSparks" class="pk-sparks"></div>
+      <p id="pkHint" class="pk-hint">パックをタップして開けよう</p>
+      <div id="cardRevealCards" class="pk-cards"></div>
+      <div class="pk-foot">
+        <b id="cardRevealTitle">パックを開けた！</b>
+        <p id="cardRevealStars"></p>
+        <button id="cardRevealOk" class="btn" type="button">OK</button>
+      </div>
+    </div>
     <div id="shopModal" class="modal" hidden>
       <div class="modal-card shop-card-box" role="dialog" aria-modal="true" aria-labelledby="shopTitle">
         <div class="shop-head">

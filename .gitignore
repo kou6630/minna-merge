@@ -9,3 +9,5 @@ save/
 .claude/settings.local.json
 .dev-bots/
 .dev-bots.log
+
+tools/rec/

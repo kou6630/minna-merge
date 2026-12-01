@@ -7,6 +7,8 @@ import {
 } from './defs.ts';
 import { copyStory, defaultStory, findStoryTask, getChapter, halfEnergy, storyEnergy, isChapterComplete, isChapterHalf } from './story.ts';
 import type { StoryProgress } from './story.ts';
+import { CARD_EVENT, CARD_PICK_COST, CARD_TRADE, cardSettle, cardState, cardTrack, cards, openPack, pickWithStars } from './cards.ts';
+import type { CardMissionKey, CardOpenResult, CardReward, CardState, CardTrade, PackType } from './cards.ts';
 
 export const W = 100;
 export const H = 100;
@@ -89,6 +91,11 @@ export type Player = {
   seen: number[];
   /** 直前にゴミ箱・コイン化したアイテム（少しの間だけ元に戻せる。盤面なら cell、倉庫なら slot） */
   lastSold?: { kind: number; cell?: number; slot?: number; coins: number; at: number };
+  /** カード集めイベントの記録（今のイベントの分）と、前のイベントで集めたカード */
+  cards?: CardState;
+  cardHistory?: Record<string, number[]>;
+  /** 記念のバッジ（アルバムをそろえたイベントの id） */
+  badges?: string[];
 };
 
 export type OrderNeed = { kind: number; count: number; have: number };
@@ -183,7 +190,18 @@ export type GameEvent =
   /** 自分がショップに出した物が売れた（コインはもう入っている） */
   | { t: 'shopSold'; player: string; kind: number; price: number; buyer: string }
   /** みんなのシャッターに1個納品した（ほかの参加者にも届く）。have / count はそのあとの数 */
-  | { t: 'shutterGive'; player: string; name: string; order: number; block: number; kind: number; have: number; count: number };
+  | { t: 'shutterGive'; player: string; name: string; order: number; block: number; kind: number; have: number; count: number }
+  /** カード集め: デイリーミッションが終わってパックが入った（mission は CARD_MISSIONS の番号） */
+  | { t: 'cardMission'; player: string; mission: number }
+  /** カード集め: パックを開けた・交換所でカードをえらんだ。stars はダブりでもらった星 */
+  | { t: 'cardPack'; player: string; pack?: PackType; cards: number[]; fresh: boolean[]; stars: number }
+  /** カード集め: セットがそろった（ごほうびはもう入っている） */
+  | { t: 'cardSet'; player: string; set: number }
+  | { t: 'cardAlbum'; player: string }
+  /** カード集め: 交換所で銀・金のパックと交換した */
+  | { t: 'cardTraded'; player: string; pack: PackType }
+  /** カード集め: イベントが終わって、残った星とパックをコインに変えた */
+  | { t: 'cardSettle'; player: string; coins: number };
 
 export type Action =
   | { t: 'grab'; item: number }
@@ -212,13 +230,18 @@ export type Action =
   /** 設置済みストーリー装飾の見た目を変える */
   | { t: 'storyStyle'; taskId: string; choice: number }
   /** チャプターの導入会話を見た */
-  | { t: 'storySeen'; chapter: number };
+  | { t: 'storySeen'; chapter: number }
+  /** カード集め: パックを開ける */
+  | { t: 'cardOpen'; pack: PackType }
+  /** カード集め: 星の交換所（pick は、まだ持っていない★1〜★3 の card をえらぶ） */
+  | { t: 'cardTrade'; what: CardTrade; card?: number };
 
 export type RejectReason =
   | 'no-item' | 'held' | 'not-yours' | 'locked' | 'dusty' | 'energy' | 'no-charge'
   | 'no-space' | 'not-generator' | 'cannot-sell' | 'no-player' | 'nothing'
   | 'no-order' | 'not-needed' | 'storage-full' | 'empty-slot' | 'coins' | 'max-storage' | 'occupied'
-  | 'no-task' | 'task-done' | 'task-locked' | 'bad-choice' | 'boxed' | 'parts' | 'not-gift' | 'gems' | 'full' | 'empty-inbox' | 'no-undo' | 'not-empty' | 'last-part';
+  | 'no-task' | 'task-done' | 'task-locked' | 'bad-choice' | 'boxed' | 'parts' | 'not-gift' | 'gems' | 'full' | 'empty-inbox' | 'no-undo' | 'not-empty' | 'last-part'
+  | 'no-event' | 'no-pack' | 'stars' | 'today' | 'bad-card';
 
 export const REJECT_TEXT: Record<RejectReason, string> = {
   'no-item': 'アイテムが見つかりません',
@@ -253,6 +276,11 @@ export const REJECT_TEXT: Record<RejectReason, string> = {
   'task-done': 'もう完了しているタスクです',
   'task-locked': '前のタスクを先に終わらせてください',
   'bad-choice': '選べないデザインです',
+  'no-event': '今は、カード集めのイベントをやっていません',
+  'no-pack': '開けられるパックがありません',
+  stars: '星が足りません',
+  today: '今日はもう交換しました。夜0時にまた交換できます',
+  'bad-card': 'そのカードはえらべません',
 };
 
 export type Result =
@@ -935,6 +963,10 @@ export function addPlayer(world: World, id: string, name: string, now: number, r
     if (stuck && untouched) q.orders = [];
   }
   // アップデート記念のプレゼント（1人1回）
+  // カード集め: 終わったイベントの星をコインに・「ゲームに入る」ミッション
+  cardSettle(p, now);
+  const cs = cardState(p, now);
+  if (cs && !cs.prog.login) cardTrack(p, 'login', 1, now);
   for (const g of UPDATE_GIFTS) {
     if ((p.grants ?? []).includes(g.id)) continue;
     p.gems += g.gems;
@@ -1168,10 +1200,82 @@ export function grantXp(world: World, playerId: string, amount: number, now: num
 export function apply(world: World, playerId: string, action: Action, now: number, rng: Rng): Result {
   const p = world.players.get(playerId);
   if (!p) return { ok: false, reason: 'no-player', ops: [] };
+  const coins0 = p.coins;
   const r = applyInner(world, p, action, now, rng);
+  if (r.ok) cardHooks(p, action, r, coins0, now);
   if (r.ok) seeOps(p, r.ops);
   if (r.ok && r.ops.length) world.rev++;
   return r;
+}
+
+/** カード集め: 操作のあとにデイリーミッションを進める */
+function cardHooks(p: Player, a: Action, r: Extract<Result, { ok: true }>, coins0: number, now: number) {
+  const settled = cardSettle(p, now);
+  if (settled) r.events.push({ t: 'cardSettle', player: p.id, coins: settled });
+  const c = cardState(p, now);
+  if (!c) return;
+  const n: Partial<Record<CardMissionKey, number>> = { login: c.prog.login ? 0 : 1 };
+  if (a.t === 'tap') n.tap = 1;
+  // 注文にアイテムを1個渡した（納品は1回に1個ずつ）
+  if (a.t === 'deliver') n.items = 1;
+  for (const e of r.events) {
+    if (!('player' in e) || e.player !== p.id) continue;
+    if (e.t === 'merge') {
+      n.merge = (n.merge ?? 0) + 1;
+      if (tierOfKind(e.kind) >= 5 && !isGeneratorKind(e.kind) && !isGiftKind(e.kind)) n.tier5 = (n.tier5 ?? 0) + 1;
+    }
+    if (e.t === 'order') n.deliver = (n.deliver ?? 0) + 1;
+  }
+  // 集めたコイン（使った分は引かない。ゴミ箱を元に戻したときだけ、もらった分を引く）
+  const dc = p.coins - coins0 - settled;
+  if (dc > 0 || a.t === 'undoSell') n.coins = dc;
+  for (const [k, v] of Object.entries(n) as [CardMissionKey, number][]) r.events.push(...cardTrackEvents(p, k, v, now));
+}
+
+/** ミッションを進めて、終わったミッションのお知らせを返す（サーバーのナイスタッチなど、操作の外からも使う） */
+export function cardTrackEvents(p: Player, key: CardMissionKey, n: number, now: number): GameEvent[] {
+  return cardTrack(p, key, n, now).map((mission) => ({ t: 'cardMission', player: p.id, mission }));
+}
+
+/** カード集めのごほうびを渡す */
+function giveCardReward(world: World, p: Player, r: CardReward, now: number, ops: Op[]) {
+  if (r.energy) {
+    syncEnergy(p, now);
+    p.energy += r.energy;
+    if (p.energy >= ENERGY_MAX) p.energyAt = now;
+  }
+  p.gems += r.gems ?? 0;
+  p.coins += r.coins ?? 0;
+  const open = unlockedChains(p.level, true);
+  for (const [chain, tier, count] of r.items ?? []) {
+    const kind = kindOf(chain, tier);
+    // まだ開いていない系列は、同じくらいの値打ちのコインにする
+    if (open.includes(chain)) for (let i = 0; i < count; i++) giveReward(p, kind);
+    else p.coins += sellCoins(kind) * 4 * count;
+  }
+  for (const t of r.gifts ?? []) giveReward(p, kindOf('gift', t));
+  if (r.genFull) {
+    for (const g of world.items.values()) {
+      if (g.owner !== p.id || !chainOfKind(g.kind).gen || tierOfKind(g.kind) < GEN_WORK_TIER) continue;
+      g.charges = maxCharges(g);
+      g.chargesAt = now;
+      ops.push({ t: 'update', item: { ...g } });
+    }
+  }
+  if (r.badge && !(p.badges ?? []).includes(r.badge)) p.badges = [...(p.badges ?? []), r.badge];
+}
+
+/** カードが入ったあと: お知らせと、そろったセット・アルバムのごほうび */
+function cardGot(world: World, p: Player, res: CardOpenResult, pack: PackType | undefined, now: number, ops: Op[], events: GameEvent[]) {
+  events.push({ t: 'cardPack', player: p.id, ...(pack ? { pack } : {}), cards: res.cards, fresh: res.fresh, stars: res.stars });
+  for (const set of res.sets) {
+    giveCardReward(world, p, CARD_EVENT.sets[set]!.reward, now, ops);
+    events.push({ t: 'cardSet', player: p.id, set });
+  }
+  if (res.album) {
+    giveCardReward(world, p, CARD_EVENT.album, now, ops);
+    events.push({ t: 'cardAlbum', player: p.id });
+  }
 }
 
 function reject(reason: RejectReason, ops: Op[] = []): Result {
@@ -1682,6 +1786,39 @@ function applyInner(world: World, p: Player, a: Action, now: number, rng: Rng): 
         ops.push({ t: 'worldOrder', order: copyWorldOrder(order) });
       }
       return { ok: true, ops, events, changedPlayers: [...changed] };
+    }
+
+    case 'cardOpen': {
+      const c = cardState(p, now);
+      if (!c) return reject('no-event');
+      if (!(c.packs[a.pack] > 0)) return reject('no-pack');
+      cardGot(world, p, openPack(c, a.pack, rng), a.pack, now, ops, events);
+      return done();
+    }
+
+    case 'cardTrade': {
+      const c = cardState(p, now);
+      if (!c) return reject('no-event');
+      const today = jstDay(now);
+      if (a.what === 'silver' || a.what === 'gold') {
+        const cost = CARD_TRADE[a.what];
+        if (a.what === 'gold' && c.tradeGold === today) return reject('today');
+        if (c.stars < cost) return reject('stars');
+        c.stars -= cost;
+        c.packs[a.what]++;
+        if (a.what === 'gold') c.tradeGold = today;
+        events.push({ t: 'cardTraded', player: p.id, pack: a.what });
+        return done();
+      }
+      const def = a.card === undefined ? undefined : cards()[a.card];
+      if (!def || c.owned[def.id]) return reject('bad-card');
+      if (c.tradePick === today) return reject('today');
+      const cost = CARD_PICK_COST[def.star - 1] ?? Infinity;
+      if (c.stars < cost) return reject('stars');
+      c.stars -= cost;
+      c.tradePick = today;
+      cardGot(world, p, pickWithStars(c, def.id), undefined, now, ops, events);
+      return done();
     }
 
     case 'storySeen': {
