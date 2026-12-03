@@ -81,7 +81,7 @@ export const DENIED_TEXT: Record<DeniedReason, string> = {
 };
 
 const ACTIONS = new Set([
-  'grab', 'drop', 'release', 'tap', 'sell', 'undoSell', 'openGift', 'buyEnergy', 'refillGen', 'takeReward', 'deliver', 'store', 'unstore', 'expand', 'contribute',
+  'grab', 'drop', 'release', 'tap', 'sell', 'undoSell', 'openGift', 'buyEnergy', 'refillGen', 'popBubble', 'takeReward', 'deliver', 'store', 'unstore', 'expand', 'contribute',
   'storyTask', 'storyStyle', 'storySeen', 'cardOpen', 'cardTrade',
 ]);
 const isInt = (v: unknown): v is number => Number.isInteger(v);
@@ -112,6 +112,8 @@ export function parseAction(a: unknown): Action | null {
       return { t: 'undoSell' };
     case 'refillGen':
       return isInt(o.gen) ? { t: 'refillGen', gen: o.gen } : null;
+    case 'popBubble':
+      return isInt(o.bubble) ? { t: 'popBubble', bubble: o.bubble } : null;
     case 'takeReward':
       return isInt(o.cell) ? { t: 'takeReward', cell: o.cell } : null;
     case 'store':

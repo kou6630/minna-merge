@@ -6,6 +6,7 @@ import type { IncomingMessage, Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { WebSocketServer, WebSocket } from 'ws';
 import { SHOP_MAX_LISTINGS, SHOP_PRICE_MIN, SHOP_PRICE_MAX, SHOP_VIEW_COUNT, SHOP_REFRESH_MS, isGeneratorKind, isGiftKind, itemName, passwordOk,
+  GOAL_BLOCK, GOAL_ENERGY, giveGoalEnergy, goalCrew, producedChains, refreshGoal,
   DENIED_TEXT, ENERGY_MAX, cardTrackEvents, GLOW_COOLDOWN_MS, GLOW_ENERGY, GLOW_HIT_R, PROTOCOL, W, H, WORLD_ORDER_BONUS, addPlayer, syncEnergy, apply, createWorld, defaultStory, expireHolds, extendHold, fromJson,
   commonsFromJson, commonsToJson, copyWorldOrder, createCommons, ensureCommonOrders, isOrderFull, mulberry32, parseAction, seeWorld, syncWorldToCommons, toJson,
 } from '@minna/shared';
@@ -456,6 +457,7 @@ export class Room {
     this.dirty = true;
     c.playerId = acc.playerId;
     c.lastS = 0;
+    this.checkGoal();
     this.send(c, { t: 'joined', playerId: acc.playerId, token });
     this.welcome(c);
     // 参加中の一覧は、この人を入れた形で次の差分と一緒に全員へ送る
@@ -596,6 +598,31 @@ export class Room {
     }
   }
 
+  /** 盤面と持ち主の組 */
+  private members(ids: Iterable<string>) {
+    const out: { world: World; player: Player }[] = [];
+    for (const id of ids) {
+      const world = this.worlds.get(id);
+      const player = world?.players.get(id);
+      if (world && player) out.push({ world, player });
+    }
+    return out;
+  }
+
+  /** 人が入ったとき: 今いる人がだれも共通納品の品物を作れなければ、進んだ数はそのままで品物だけ差しかえる */
+  private checkGoal() {
+    const goal = this.commons.orders.find((o) => o.block === GOAL_BLOCK);
+    const m = this.members(this.onlineIds());
+    if (!goal || !m.length) return;
+    const makeable = new Set(m.flatMap((x) => producedChains(x.world, x.player)));
+    if (!makeable.size || !refreshGoal(goal, goalCrew(m), makeable, this.rng)) return;
+    for (const [id, w] of this.worlds) {
+      const ops = syncWorldToCommons(w, this.commons, this.rng);
+      if (ops.length) this.queue(id, ops, []);
+    }
+    this.dirty = true;
+  }
+
   /**
    * みんなのシャッター: pid の盤面で進んだ数を、みんなのものにして全員の盤面へ届ける。
    * そろったら全員の盤面の同じ場所を開けて、納品した人にコイン
@@ -612,10 +639,30 @@ export class Room {
       this.commons.orders[i] = copyWorldOrder(mine);
       if (isOrderFull(mine)) full.push(mine);
     }
-    for (const o of full) this.commons.blocks[o.block] = 1;
-    if (full.length) ensureCommonOrders(this.commons, this.topLevel(), this.rng);
+    // 共通納品（シャッターが全部開いたあと）は、場所がないので区画は開けない
+    const goal = full.find((o) => o.block === GOAL_BLOCK);
+    const shutters = full.filter((o) => o !== goal);
+    for (const o of shutters) this.commons.blocks[o.block] = 1;
+    const online = new Set(this.onlineIds());
+    if (full.length) {
+      // 次の共通納品の数は、今いる人と、さっき手伝った人の多い方に合わせる
+      const crew = goalCrew(this.members(online));
+      crew.people = Math.max(crew.people, goal ? Object.keys(goal.contributors).length : 0);
+      ensureCommonOrders(this.commons, this.topLevel(), this.rng, crew, goal?.needs[0]?.kind);
+    }
     const paid = new Set<string>();
-    for (const o of full) {
+    if (goal) {
+      const n = goal.needs[0]!;
+      const now = Date.now();
+      for (const id of online) {
+        const q = this.player(id);
+        if (!q) continue;
+        giveGoalEnergy(q, now);
+        this.queue(id, [], [{ t: 'goalDone', kind: n.kind, count: n.count, contributors: Object.keys(goal.contributors), energy: GOAL_ENERGY }], [id]);
+      }
+      this.log(`共通納品を達成した: オンラインの${online.size}人にスタミナ${GOAL_ENERGY}`);
+    }
+    for (const o of shutters) {
       for (const cid of Object.keys(o.contributors)) {
         const q = this.player(cid);
         if (!q) continue;
@@ -634,7 +681,7 @@ export class Room {
       const sawNew = !!owner && seeWorld(qw, owner);
       // 納品した本人には、もう知らせが入っている
       const evs: GameEvent[] = qid === pid ? [] : [...gives];
-      for (const o of full) {
+      for (const o of shutters) {
         evs.push({ t: 'unlock', block: o.block, owner: o.owner, contributors: Object.keys(o.contributors), bonus: paid.has(qid) ? WORLD_ORDER_BONUS : 0 });
       }
       if (ops.length || evs.length) this.queue(qid, ops, evs, paid.has(qid) || sawNew ? [qid] : []);

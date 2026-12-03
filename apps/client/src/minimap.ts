@@ -1,5 +1,5 @@
 // 右上のミニマップ: 開いた区画・みんなの依頼・ほかの人の居場所・今映している範囲。押すとそこへ移動
-import { BLOCK, BLOCKS_X, BLOCKS_Y, H, PLAY_CELLS_X, PLAY_CELLS_Y, PLAY_Y0, W, blockInPlay, cellAt } from '@minna/shared';
+import { GOAL_BLOCK, BLOCK, BLOCKS_X, BLOCKS_Y, H, PLAY_CELLS_X, PLAY_CELLS_Y, PLAY_Y0, W, blockInPlay, cellAt } from '@minna/shared';
 import type { Board } from './board.ts';
 import { playerColor } from './board.ts';
 import type { Conn } from './conn.ts';
@@ -53,6 +53,7 @@ export class Minimap {
       }
     }
     for (const o of w.worldOrders) {
+      if (o.block === GOAL_BLOCK) continue;
       const bx = (o.block % BLOCKS_X) * bs;
       const by = Math.floor(o.block / BLOCKS_X) * bs;
       c.fillStyle = '#ffc531';

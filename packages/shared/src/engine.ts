@@ -1,6 +1,7 @@
 // 盤面のルール。DOM にも通信にも依存しない。
 // P0 ではブラウザの中で、P1 からはサーバーで、同じコードを動かす。
 import {
+  BUBBLE_MIN_TIER, BUBBLE_MS, BUBBLE_RADIUS, GOAL_ENERGY, GOAL_MAX, GOAL_MIN, GOAL_PER_PERSON, bubbleCost,
   CHAIN_BY_KEY, CUSTOMERS, ENERGY_MAX, LEVEL_UP_ENERGY, orderCoins, GEM_ENERGY_AMOUNT, GEM_ENERGY_FIRST, DAILY_FREE_ENERGY, jstDay, genRefillCost, GEN_WORK_TIER, ENERGY_REGEN_SEC, HOLD_MS, LEVEL_GRANTS, LEVEL_TIER_UP, MAX_LEVEL,
   OWNER_OF_CHAIN, orderCustomerCount, orderDoubleCount, SPAWN_RADIUS, WORLD_ORDER_BONUS, WORLD_ORDER_SLOTS, START_COINS, STORAGE_MAX, STORAGE_START, chainOfKind, isGeneratorKind, kindOf,
   GIFTS, secondItemChance, STORY_CLEAR_GIFTS, STORY_HALF_GIFTS, UNDO_SELL_MS, cappedClearXp, commonCount, isGiftKind, levelGiftTiers, maxTierOfKind, mergeXp, scrapCoins, sellCoins, storageCost, tierOfKind, xpToNext,
@@ -8,7 +9,7 @@ import {
 import { copyStory, defaultStory, findStoryTask, getChapter, halfEnergy, storyEnergy, isChapterComplete, isChapterHalf } from './story.ts';
 import type { StoryProgress } from './story.ts';
 import { CARD_EVENT, CARD_PICK_COST, CARD_TRADE, cardSettle, cardState, cardTrack, cards, openPack, pickWithStars } from './cards.ts';
-import type { CardMissionKey, CardOpenResult, CardReward, CardState, CardTrade, PackType } from './cards.ts';
+import type { CardMissionKey, CardOpenResult, CardReward, CardState, CardTrade, PackType, PromoRank } from './cards.ts';
 
 export const W = 100;
 export const H = 100;
@@ -96,7 +97,13 @@ export type Player = {
   cardHistory?: Record<string, number[]>;
   /** 記念のバッジ（アルバムをそろえたイベントの id） */
   badges?: string[];
+  /** シャボン玉（マスはふさがない。物が置かれたら、となりへよける） */
+  bubbles?: Bubble[];
+  bubbleSeq?: number;
 };
+
+/** シャボンに入ったアイテム。until をすぎると消える */
+export type Bubble = { id: number; kind: number; cell: number; until: number };
 
 export type OrderNeed = { kind: number; count: number; have: number };
 
@@ -134,6 +141,9 @@ export type World = {
    */
   shared?: boolean;
 };
+
+/** 共通納品（シャッターが全部開いたあと）の依頼の block。場所のない依頼として、シャッターと同じしくみで数が進む */
+export const GOAL_BLOCK = -1;
 
 /** シャッターの依頼。お客さんの注文で同じアイテムを納品すると数が進み、そろうと block のシャッターが開く */
 export type WorldOrder = {
@@ -184,8 +194,10 @@ export type GameEvent =
   | { t: 'bump'; player: string; from: string; energy: number }
   /** 受け取り枠からアイテムを出した（id が盤面に出たアイテム） */
   | { t: 'rewardTaken'; player: string; id: number; kind: number; cell: number }
-  /** ジェムを使った。what: energy = スタミナ回復 / gen = 発生器をすぐ満タン（gen はその発生器の id） */
-  | { t: 'gemUse'; player: string; what: 'energy' | 'gen'; gems: number; energy?: number; gen?: number }
+  /** ジェムを使った。what: energy = スタミナ回復 / gen = 発生器をすぐ満タン（gen はその発生器の id）/ bubble = シャボンを割った（item が出たアイテムの id） */
+  | { t: 'gemUse'; player: string; what: 'energy' | 'gen' | 'bubble'; gems: number; energy?: number; gen?: number; item?: number; cell?: number }
+  /** みんなの共通納品がそろった。energy: もらったスタミナ */
+  | { t: 'goalDone'; kind: number; count: number; contributors: string[]; energy: number }
   | { t: 'dailyEnergy'; player: string; energy: number }
   /** 自分がショップに出した物が売れた（コインはもう入っている） */
   | { t: 'shopSold'; player: string; kind: number; price: number; buyer: string }
@@ -194,7 +206,7 @@ export type GameEvent =
   /** カード集め: デイリーミッションが終わってパックが入った（mission は CARD_MISSIONS の番号） */
   | { t: 'cardMission'; player: string; mission: number }
   /** カード集め: パックを開けた・交換所でカードをえらんだ。stars はダブりでもらった星 */
-  | { t: 'cardPack'; player: string; pack?: PackType; cards: number[]; fresh: boolean[]; stars: number }
+  | { t: 'cardPack'; player: string; pack?: PackType; promo?: PromoRank; cards: number[]; fresh: boolean[]; stars: number }
   /** カード集め: セットがそろった（ごほうびはもう入っている） */
   | { t: 'cardSet'; player: string; set: number }
   | { t: 'cardAlbum'; player: string }
@@ -216,6 +228,8 @@ export type Action =
   | { t: 'buyEnergy' }
   /** ジェムで発生器をすぐ満タンにする */
   | { t: 'refillGen'; gen: number }
+  /** ジェムでシャボンを割って、ふつうのアイテムにする */
+  | { t: 'popBubble'; bubble: number }
   /** 受け取り枠の先頭のアイテムを、cell に出す */
   | { t: 'takeReward'; cell: number }
   /** 注文に納品する。盤面のアイテム（item）か倉庫の枠（slot）のどちらか */
@@ -241,7 +255,7 @@ export type RejectReason =
   | 'no-space' | 'not-generator' | 'cannot-sell' | 'no-player' | 'nothing'
   | 'no-order' | 'not-needed' | 'storage-full' | 'empty-slot' | 'coins' | 'max-storage' | 'occupied'
   | 'no-task' | 'task-done' | 'task-locked' | 'bad-choice' | 'boxed' | 'parts' | 'not-gift' | 'gems' | 'full' | 'empty-inbox' | 'no-undo' | 'not-empty' | 'last-part'
-  | 'no-event' | 'no-pack' | 'stars' | 'today' | 'bad-card';
+  | 'no-event' | 'no-pack' | 'stars' | 'today' | 'bad-card' | 'no-bubble';
 
 export const REJECT_TEXT: Record<RejectReason, string> = {
   'no-item': 'アイテムが見つかりません',
@@ -281,6 +295,7 @@ export const REJECT_TEXT: Record<RejectReason, string> = {
   stars: '星が足りません',
   today: '今日はもう交換しました。夜0時にまた交換できます',
   'bad-card': 'そのカードはえらべません',
+  'no-bubble': 'シャボン玉は、もう消えてしまいました',
 };
 
 export type Result =
@@ -746,7 +761,7 @@ export function syncCharges(gen: Item, now: number) {
 // ---------- 置き場所を探す ----------
 
 /** center から近い順に、開いていて空いているマスを探す */
-export function findEmptyNear(world: World, center: number, radius: number): number {
+export function findEmptyNear(world: World, center: number, radius: number, skip?: Set<number>): number {
   const cx = cellX(center);
   const cy = cellY(center);
   for (let d = 1; d <= radius; d++) {
@@ -757,7 +772,7 @@ export function findEmptyNear(world: World, center: number, radius: number): num
         if (Math.max(Math.abs(x - cx), Math.abs(y - cy)) !== d) continue;
         if (!inBounds(x, y)) continue;
         const c = cellAt(x, y);
-        if (world.cells[c] || !isOpenCell(world, c)) continue;
+        if (world.cells[c] || !isOpenCell(world, c) || skip?.has(c)) continue;
         const dist = (x - cx) ** 2 + (y - cy) ** 2;
         if (dist < bestDist) {
           bestDist = dist;
@@ -768,6 +783,35 @@ export function findEmptyNear(world: World, center: number, radius: number): num
     if (best >= 0) return best;
   }
   return -1;
+}
+
+// ---------- シャボン玉 ----------
+
+/** 合成してできたアイテムと同じ物を、シャボンに入れて近くに浮かべる（空きがなければ出ない） */
+function addBubble(world: World, p: Player, kind: number, center: number, now: number) {
+  if (tierOfKind(kind) < BUBBLE_MIN_TIER || isGeneratorKind(kind) || isGiftKind(kind)) return;
+  const list = (p.bubbles ?? []).filter((b) => b.until > now);
+  const cell = findEmptyNear(world, center, BUBBLE_RADIUS, new Set(list.map((b) => b.cell)));
+  if (cell >= 0) {
+    p.bubbleSeq = (p.bubbleSeq ?? 0) + 1;
+    list.push({ id: p.bubbleSeq, kind, cell, until: now + BUBBLE_MS });
+  }
+  p.bubbles = list;
+}
+
+/** 時間切れのシャボンを消し、物が置かれたマスのシャボンは近くの空きマスへよける（空きがなければ消える） */
+function tidyBubbles(world: World, p: Player, now: number) {
+  if (!p.bubbles?.length) return;
+  const list = p.bubbles.filter((b) => b.until > now).map((b) => ({ ...b }));
+  const taken = new Set(list.map((b) => b.cell));
+  p.bubbles = list.filter((b) => {
+    if (!world.cells[b.cell]) return true;
+    const cell = findEmptyNear(world, b.cell, BUBBLE_RADIUS, taken);
+    if (cell < 0) return false;
+    b.cell = cell;
+    taken.add(cell);
+    return true;
+  });
 }
 
 /** 最初の発生器を置く所（左下の 2×2 の、いちばん左下） */
@@ -845,18 +889,79 @@ export function makeWorldOrder(world: World, block: number, rng: Rng): WorldOrde
   return { id: world.nextWorldOrderId++, block, owner, needs: [{ kind, count, have: 0 }], contributors: {} };
 }
 
-/** 開いた所のとなりのシャッター全部に、依頼を付ける */
-export function ensureWorldOrders(world: World, rng: Rng): Op[] {
+/** 遊べる範囲のシャッターが全部開いているか */
+export function allBlocksOpen(blocks: Uint8Array): boolean {
+  for (let i = 0; i < blocks.length; i++) if (!blocks[i] && blockInPlay(i)) return false;
+  return true;
+}
+
+/** 共通納品を頼む相手: 人数・いちばん低いレベル・作れる系統 */
+export type GoalCrew = { people: number; level: number; chains: string[] };
+
+/** いっしょに進める人たちから、半分以上の人が自分の発生器で作れる系統を選ぶ（だれも作れない物を頼んで止まらないように） */
+export function goalCrew(members: { world: World; player: Player }[]): GoalCrew {
+  const n = new Map<string, number>();
+  for (const m of members) for (const c of producedChains(m.world, m.player)) n.set(c, (n.get(c) ?? 0) + 1);
+  const level = members.length ? Math.min(...members.map((m) => m.player.level)) : 1;
+  // 半分以上の人が作れる系統がなければ、いちばん多くの人が作れる系統
+  const need = Math.min(members.length / 2, Math.max(0, ...n.values()));
+  const chains = [...n].filter(([, k]) => k >= need).map(([c]) => c);
+  return { people: Math.max(1, members.length), level, chains: chains.length ? chains : ['bread'] };
+}
+
+/** だれも作れない品物になっていたら、進んだ数はそのままで品物だけ差しかえる。変えたら true */
+export function refreshGoal(o: WorldOrder, crew: GoalCrew, makeable: Set<string>, rng: Rng): boolean {
+  const n = o.needs[0]!;
+  if (makeable.has(chainOfKind(n.kind).key)) return false;
+  n.kind = goalNeed(crew, rng, n.kind).kind;
+  o.owner = OWNER_OF_CHAIN[chainOfKind(n.kind).key] ?? 'bread';
+  return true;
+}
+
+/** 共通納品の品物と数。last: 前の品物（続けて同じ物は頼まない） */
+export function goalNeed(crew: GoalCrew, rng: Rng, last?: number): { kind: number; count: number } {
+  const { chains, people, level } = crew;
+  // 注文によく出る段階だけ（レベルが低いうちは低い段階）
+  const maxT = Math.min(5, 3 + Math.floor(level / 5));
+  const pick = () => kindOf(chains[Math.floor(rng() * chains.length)] ?? 'bread', 3 + Math.floor(rng() * (maxT - 2)));
+  let kind = pick();
+  for (let i = 0; i < 12 && kind === last; i++) kind = pick();
+  return { kind, count: Math.max(GOAL_MIN, Math.min(GOAL_MAX, people * GOAL_PER_PERSON)) };
+}
+
+/** 共通納品のごほうび: スタミナをもらう（上限をこえてもよい） */
+export function giveGoalEnergy(p: Player, now: number) {
+  syncEnergy(p, now);
+  p.energy += GOAL_ENERGY;
+  if (p.energy >= ENERGY_MAX) p.energyAt = now;
+}
+
+/** 開いた所のとなりのシャッター全部に、依頼を付ける。全部開いていたら、共通納品を出す（last: 前の品物） */
+export function ensureWorldOrders(world: World, rng: Rng, last?: number): Op[] {
   const ops: Op[] = [];
-  // 開いてしまった区画と、遊べる範囲の外の依頼は消す
+  const allOpen = allBlocksOpen(world.blocks);
+  // 開いてしまった区画と、遊べる範囲の外の依頼は消す（共通納品は、シャッターが全部開いている間だけ残す）
   for (const o of [...world.worldOrders]) {
-    if (world.blocks[o.block] || !blockInPlay(o.block)) {
+    if (o.block === GOAL_BLOCK ? !allOpen : world.blocks[o.block] || !blockInPlay(o.block)) {
       world.worldOrders = world.worldOrders.filter((x) => x !== o);
       ops.push({ t: 'worldOrderDone', id: o.id });
     }
   }
   for (const block of candidateBlocks(world).sort((a, b) => blockDist(a) - blockDist(b))) {
     const o = makeWorldOrder(world, block, rng);
+    world.worldOrders.push(o);
+    ops.push({ t: 'worldOrder', order: copyWorldOrder(o) });
+  }
+  const members = allOpen ? [...world.players.values()].map((player) => ({ world, player })) : [];
+  // みんなの盤面（サーバー）の品物は commons.ts が決めるので、ここではひとりの盤面だけ
+  const goal = world.worldOrders.find((o) => o.block === GOAL_BLOCK);
+  if (goal && members.length && !world.shared) {
+    const makeable = new Set(members.flatMap((m) => producedChains(m.world, m.player)));
+    if (makeable.size && refreshGoal(goal, goalCrew(members), makeable, rng)) ops.push({ t: 'worldOrder', order: copyWorldOrder(goal) });
+  }
+  if (allOpen && !world.worldOrders.length) {
+    const { kind, count } = goalNeed(goalCrew(members), rng, last);
+    const o: WorldOrder = { id: world.nextWorldOrderId++, block: GOAL_BLOCK, owner: OWNER_OF_CHAIN[chainOfKind(kind).key] ?? 'bread', needs: [{ kind, count, have: 0 }], contributors: {} };
     world.worldOrders.push(o);
     ops.push({ t: 'worldOrder', order: copyWorldOrder(o) });
   }
@@ -896,8 +1001,9 @@ export function waitingShutters(orders: WorldOrder[]): Set<number> {
 }
 
 /** お客さんの注文に kind を1つ納品したとき: 同じアイテムを待っているシャッター1枚（activeShutter）の数を1つ進め、そろったら開ける */
-function creditShutters(world: World, p: Player, kind: number, rng: Rng, ops: Op[], events: GameEvent[]) {
+function creditShutters(world: World, p: Player, kind: number, now: number, rng: Rng, ops: Op[], events: GameEvent[]) {
   let opened = false;
+  let last: number | undefined;
   const active = activeShutter(world.worldOrders, kind);
   for (const o of active ? [active] : []) {
     const need = o.needs.find((n) => n.kind === kind && n.have < n.count);
@@ -910,7 +1016,14 @@ function creditShutters(world: World, p: Player, kind: number, rng: Rng, ops: Op
       events.push(shutterGive(p, o, need));
       continue;
     }
-    if (o.needs.every((n) => n.have >= n.count)) {
+    if (o.needs.every((n) => n.have >= n.count) && o.block === GOAL_BLOCK) {
+      world.worldOrders = world.worldOrders.filter((x) => x !== o);
+      ops.push({ t: 'worldOrderDone', id: o.id });
+      giveGoalEnergy(p, now);
+      events.push({ t: 'goalDone', kind: need.kind, count: need.count, contributors: [p.id], energy: GOAL_ENERGY });
+      last = need.kind;
+      opened = true;
+    } else if (o.needs.every((n) => n.have >= n.count)) {
       world.worldOrders = world.worldOrders.filter((x) => x !== o);
       ops.push({ t: 'worldOrderDone', id: o.id });
       ops.push(...openBlock(world, o.block, rng));
@@ -921,7 +1034,7 @@ function creditShutters(world: World, p: Player, kind: number, rng: Rng, ops: Op
       ops.push({ t: 'worldOrder', order: copyWorldOrder(o) });
     }
   }
-  if (opened) ops.push(...ensureWorldOrders(world, rng));
+  if (opened) ops.push(...ensureWorldOrders(world, rng, last));
 }
 
 /** 左下（最初の区画）からの近さ */
@@ -1202,6 +1315,7 @@ export function apply(world: World, playerId: string, action: Action, now: numbe
   if (!p) return { ok: false, reason: 'no-player', ops: [] };
   const coins0 = p.coins;
   const r = applyInner(world, p, action, now, rng);
+  if (r.ok) tidyBubbles(world, p, now);
   if (r.ok) cardHooks(p, action, r, coins0, now);
   if (r.ok) seeOps(p, r.ops);
   if (r.ok && r.ops.length) world.rev++;
@@ -1267,7 +1381,7 @@ function giveCardReward(world: World, p: Player, r: CardReward, now: number, ops
 
 /** カードが入ったあと: お知らせと、そろったセット・アルバムのごほうび */
 function cardGot(world: World, p: Player, res: CardOpenResult, pack: PackType | undefined, now: number, ops: Op[], events: GameEvent[]) {
-  events.push({ t: 'cardPack', player: p.id, ...(pack ? { pack } : {}), cards: res.cards, fresh: res.fresh, stars: res.stars });
+  events.push({ t: 'cardPack', player: p.id, ...(pack ? { pack } : {}), ...(res.promo ? { promo: res.promo } : {}), cards: res.cards, fresh: res.fresh, stars: res.stars });
   for (const set of res.sets) {
     giveCardReward(world, p, CARD_EVENT.sets[set]!.reward, now, ops);
     events.push({ t: 'cardSet', player: p.id, set });
@@ -1385,6 +1499,7 @@ function applyInner(world: World, p: Player, a: Action, now: number, rng: Rng): 
         ops.push({ t: 'remove', id: it.id }, { t: 'update', item: { ...target } });
         // 半開きのダンボールから取り出した: そのマスが使えるようになり、上下左右のダンボールが半開きになる
         if (wasHalfOpen) openNeighborBoxes(world, target.cell, ops);
+        addBubble(world, p, kind, target.cell, now);
         const xp = mergeXp(kind);
         events.push({ t: 'merge', player: p.id, id: target.id, kind, xp });
         gainXp(world, p, xp, now, ops, events);
@@ -1463,6 +1578,22 @@ function applyInner(world: World, p: Player, a: Action, now: number, rng: Rng): 
       p.energy += GEM_ENERGY_AMOUNT;
       if (p.energy >= ENERGY_MAX) p.energyAt = now;
       events.push({ t: 'gemUse', player: p.id, what: 'energy', gems: cost, energy: GEM_ENERGY_AMOUNT });
+      return done();
+    }
+
+    case 'popBubble': {
+      const b = p.bubbles?.find((x) => x.id === a.bubble && x.until > now);
+      if (!b) return reject('no-bubble');
+      const cell = world.cells[b.cell] ? findEmptyNear(world, b.cell, BUBBLE_RADIUS) : b.cell;
+      if (cell < 0) return reject('no-space');
+      const cost = bubbleCost(b.kind);
+      if (p.gems < cost) return reject('gems');
+      p.gems -= cost;
+      p.bubbles = p.bubbles!.filter((x) => x !== b);
+      const item: Item = { id: world.nextId++, kind: b.kind, cell, maker: p.id };
+      putItem(world, item);
+      ops.push({ t: 'spawn', item: { ...item } });
+      events.push({ t: 'gemUse', player: p.id, what: 'bubble', gems: cost, item: item.id, cell });
       return done();
     }
 
@@ -1638,7 +1769,7 @@ function applyInner(world: World, p: Player, a: Action, now: number, rng: Rng): 
         if (p.storageMeta) p.storageMeta[a.slot!] = null;
       }
       // 同じアイテムを待っているシャッターも進む
-      creditShutters(world, p, kind, rng, ops, events);
+      creditShutters(world, p, kind, now, rng, ops, events);
       if (order.needs.every((n) => n.have >= n.count)) {
         p.orders = p.orders.filter((o) => o !== order);
         p.coins += order.coins;
@@ -1730,7 +1861,8 @@ function applyInner(world: World, p: Player, a: Action, now: number, rng: Rng): 
 
     case 'contribute': {
       const order = world.worldOrders.find((o) => o.id === a.order);
-      if (!order) return reject('no-order');
+      // 共通納品は、お客さんの注文からだけ進む
+      if (!order || order.block === GOAL_BLOCK) return reject('no-order');
       let kind: number;
       let it: Item | undefined;
       if (a.item !== undefined) {

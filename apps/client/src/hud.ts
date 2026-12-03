@@ -1,5 +1,5 @@
 // 画面の上に重ねる DOM の表示（レベル・エネルギー・コイン・情報欄・お知らせ・レベルアップ）
-import { STORY_ASSET_V, MAX_LEVEL, LEVEL_GRANTS, canTrashGenPart,
+import { bubbleCost, GOAL_BLOCK, GOAL_ENERGY, STORY_ASSET_V, MAX_LEVEL, LEVEL_GRANTS, canTrashGenPart,
   CHAIN_BY_KEY, ENERGY_MAX, GEM_ENERGY_AMOUNT, gemEnergyCost, GEN_WORK_TIER, GIFTS, genRefillCost, OWNER_OF_CHAIN, chainOfKind, itemName, isGeneratorKind, isGiftKind, kindOf, maxCharges, maxTierOfKind,
   nextEnergyMs, scrapCoins, syncCharges, syncEnergy, tierOfKind, UNDO_SELL_MS, xpToNext,
 } from '@minna/shared';
@@ -64,6 +64,7 @@ export class Hud {
       this.onUndoSell();
     };
     $('refillBtn').onclick = () => this.info && this.onRefill(this.info);
+    setInterval(() => { if (this.bubbleId) this.showBubble(this.bubbleId); }, 250);
     $('energyBtn').onclick = () => this.openGemShop();
     $('gemClose').onclick = () => { $('gemShop').hidden = true; };
     $('gemShop').onclick = (e) => { if (e.target === $('gemShop')) $('gemShop').hidden = true; };
@@ -154,10 +155,54 @@ export class Hud {
 
   refresh(world: World) {
     if (this.info) this.showInfo(world.items.get(this.info.id) ?? null);
+    this.showGoal(world);
+  }
+
+  onPopBubble: (id: number) => void = () => {};
+  private bubbleId = 0;
+
+  /** シャボン玉を選んだ: 中身と残り時間、割るボタン。消えたら枠も閉じる */
+  showBubble(id: number) {
+    const b = this.getWorld?.()?.players.get(this.me)?.bubbles?.find((x) => x.id === id && x.until > this.now());
+    if (!b) {
+      if (this.bubbleId) this.showInfo(null);
+      return;
+    }
+    if (this.bubbleId !== id) this.showInfo(null);
+    this.bubbleId = id;
+    $('info').hidden = false;
+    for (const k of ['sellBtn', 'trashBtn', 'refillBtn', 'bookBtn']) $(k).hidden = true;
+    $<HTMLImageElement>('infoImg').src = this.img(b.kind);
+    $('infoName').textContent = itemName(b.kind);
+    $('infoLv').hidden = false;
+    $('infoLv').textContent = `Lv${tierOfKind(b.kind)}`;
+    $('infoSub').textContent = `シャボンの中。割ると使える　あと${Math.ceil((b.until - this.now()) / 1000)}秒で消える`;
+    const cost = bubbleCost(b.kind);
+    const btn = $<HTMLButtonElement>('bubbleBtn');
+    btn.hidden = false;
+    btn.disabled = this.gems < cost;
+    $('bubbleCost').textContent = String(cost);
+    btn.onclick = () => this.onPopBubble(id);
+  }
+
+  /** みんなの共通納品（シャッターが全部開いたあと） */
+  private showGoal(world: World) {
+    const n = world.worldOrders.find((o) => o.block === GOAL_BLOCK)?.needs[0];
+    $('goalBox').hidden = !n;
+    if (!n) return;
+    const src = this.img(n.kind);
+    const im = $<HTMLImageElement>('goalImg');
+    if (im.getAttribute('src') !== src) im.src = src;
+    $('goalBox').title = `${itemName(n.kind)}（Lv${tierOfKind(n.kind)}）をお客さんの注文で渡すと、みんなの数が進みます`;
+    $('goalNum').textContent = `${n.have}/${n.count}`;
+    $('goalFill').style.width = `${Math.min(100, (n.have / n.count) * 100)}%`;
+    $('goalEnergy').textContent = String(GOAL_ENERGY);
   }
 
   showInfo(it: Item | null) {
     this.info = it;
+    this.bubbleId = 0;
+    $('bubbleBtn').hidden = true;
     const box = $('info');
     if (!it) {
       box.hidden = true;

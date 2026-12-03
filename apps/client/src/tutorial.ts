@@ -1,7 +1,7 @@
 // チュートリアル: 遊び方を、レイナが1つずつ教える（だれでも、そのブラウザで1回）。
 // あいさつ → パン窯をタップ → 合体 → 注文に渡す → シャッター → 倉庫 の順。
 // 画面を少し暗くして、やる所だけ明るくする。操作はふさがない（どこを押しても遊べる）。
-import { BLOCK, BLOCKS_X, STORY_ASSET_V, cellAt, chainOfKind, waitingShutters, isGeneratorKind, isGiftKind, maxTierOfKind, tierOfKind } from '@minna/shared';
+import { GOAL_BLOCK, BLOCK, BLOCKS_X, STORY_ASSET_V, cellAt, chainOfKind, waitingShutters, isGeneratorKind, isGiftKind, maxTierOfKind, tierOfKind } from '@minna/shared';
 import type { Item, Player, World } from '@minna/shared';
 import type { Board } from './board.ts';
 import { matchOrders } from './order-match.ts';
@@ -150,7 +150,7 @@ export class Tutorial {
     if (this.phase === 'shutter') {
       // いちばん近い、今進んでいるシャッター
       const waiting = waitingShutters(world.worldOrders);
-      const o = world.worldOrders.filter((x) => !waiting.has(x.id)).sort((a, b) => a.block - b.block).pop() ?? world.worldOrders[0];
+      const o = world.worldOrders.filter((x) => !waiting.has(x.id) && x.block !== GOAL_BLOCK).sort((a, b) => a.block - b.block).pop() ?? world.worldOrders.find((x) => x.block !== GOAL_BLOCK);
       this.say('シャッターに描いてあるアイテムを注文でお客さんに渡すと、シャッターの数が進むよ。そろうと、みんなで新しい区画が開けられるよ！');
       if (o) {
         const x0 = (o.block % BLOCKS_X) * BLOCK; const y0 = Math.floor(o.block / BLOCKS_X) * BLOCK;

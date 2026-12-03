@@ -13,6 +13,19 @@ export const PACKS: Record<PackType, { n: number; odds: number[] }[]> = {
   silver: [{ n: 4, odds: [48, 32, 15, 4, 1] }, { n: 1, odds: [0, 0, 80, 16, 4] }],
   gold: [{ n: 5, odds: [36, 34, 21, 7, 2] }, { n: 1, odds: [0, 0, 0, 82, 18] }],
 };
+/** 木のパックが開けるときに昇格する確率 */
+export const PROMO_RATE = 0.03;
+/** 昇格したときに、どこで止まるか（%） */
+export const PROMO_STOP: { to: PromoRank; p: number }[] = [
+  { to: 'silver', p: 40 },
+  { to: 'gold', p: 30 },
+  { to: 'rainbow', p: 30 },
+];
+/** 昇格した先。虹は昇格でしか出ない（持ち物には入らない） */
+export type PromoRank = 'silver' | 'gold' | 'rainbow';
+export const PROMO_NAME: Record<PromoRank, string> = { silver: '銀のパック', gold: '金のパック', rainbow: '虹のパック' };
+/** 虹のパック: 金と同じ確率で4枚 ＋ ★5 が2枚（1枚は、まだ持っていない★5） */
+const RAINBOW_ROW = { n: 4, odds: [36, 34, 21, 7, 2] };
 // バランスのめやす（31日の試算）: ミッションを毎日ぜんぶ → 約9割が24日目ごろにコンプ。
 // ナイスタッチ5回以外ぜんぶ → 約7割。アイテム30個をしない日が多い人 → コンプはむずかしいが、やさしい・ふつうのセットはそろう
 /** 天井: 金のパックをこの回数あけるまでに★5が出なければ、その回は、まだ持っていない★5が必ず出る */
@@ -349,7 +362,18 @@ function checkDone(c: CardState): { sets: number[]; album: boolean } {
   return { sets, album };
 }
 
-export type CardOpenResult = { cards: number[]; fresh: boolean[]; stars: number; sets: number[]; album: boolean };
+export type CardOpenResult = { cards: number[]; fresh: boolean[]; stars: number; sets: number[]; album: boolean; promo?: PromoRank };
+
+/** 木のパックの昇格。しなければ undefined */
+function rollPromo(pack: PackType, rng: () => number): PromoRank | undefined {
+  if (pack !== 'wood' || rng() >= PROMO_RATE) return undefined;
+  let r = rng() * PROMO_STOP.reduce((a, s) => a + s.p, 0);
+  for (const s of PROMO_STOP) {
+    r -= s.p;
+    if (r < 0) return s.to;
+  }
+  return PROMO_STOP[PROMO_STOP.length - 1]!.to;
+}
 
 /** パックを開ける（パックの数は呼ぶ前に確かめる） */
 export function openPack(c: CardState, pack: PackType, rng: () => number): CardOpenResult {
@@ -357,21 +381,30 @@ export function openPack(c: CardState, pack: PackType, rng: () => number): CardO
   const stars0 = c.stars;
   const got: number[] = [];
   const fresh: boolean[] = [];
-  const pity = pack === 'gold' && c.pity >= CARD_PITY - 1;
-  const rows = PACKS[pack];
-  rows.forEach((row, ri) => {
-    for (let i = 0; i < row.n; i++) {
-      const last = ri === rows.length - 1 && i === row.n - 1;
-      const star = pity && last ? 5 : rollStar(row.odds, rng);
-      const id = pickCard(c, star, rng, pity && last);
-      got.push(id);
-      fresh.push(addCard(c, id));
-    }
-  });
+  const promo = rollPromo(pack, rng);
+  const put = (star: number, onlyNew: boolean) => {
+    const id = pickCard(c, star, rng, onlyNew);
+    got.push(id);
+    fresh.push(addCard(c, id));
+  };
+  if (promo === 'rainbow') {
+    for (let i = 0; i < RAINBOW_ROW.n; i++) put(rollStar(RAINBOW_ROW.odds, rng), false);
+    put(5, true);
+    put(5, false);
+  } else {
+    const pity = pack === 'gold' && c.pity >= CARD_PITY - 1;
+    const rows = PACKS[promo ?? pack];
+    rows.forEach((row, ri) => {
+      for (let i = 0; i < row.n; i++) {
+        const last = ri === rows.length - 1 && i === row.n - 1;
+        put(pity && last ? 5 : rollStar(row.odds, rng), pity && last);
+      }
+    });
+  }
   const five = got.some((id) => cards()[id]!.star === 5);
   if (five) c.pity = 0;
   else if (pack === 'gold') c.pity++;
-  return { cards: got, fresh, stars: c.stars - stars0, ...checkDone(c) };
+  return { cards: got, fresh, stars: c.stars - stars0, ...checkDone(c), ...(promo ? { promo } : {}) };
 }
 
 /** 交換所でカードを1枚えらぶ */

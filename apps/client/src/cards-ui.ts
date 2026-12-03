@@ -1,19 +1,23 @@
 // カード集めイベントの画面: デイリーミッション・パック・アルバム・星の交換所と、パックを開けたときの演出。
 // カードの枠と名前のプレートは、レア度（★の数）ごとに同じ形（.ccard.s1〜s5）。一枚絵がまだのカードは仮の絵
 import {
-  CARD_EVENT, CARD_MISSIONS, CARD_PICK_COST, CARD_PITY, CARD_SET_LEVEL_NAME, CARD_TRADE, PACK_NAME, PACK_TYPES,
+  CARD_EVENT, CARD_MISSIONS, CARD_PICK_COST, CARD_PITY, CARD_SET_LEVEL_NAME, CARD_TRADE, PACK_NAME, PACK_TYPES, PROMO_NAME,
   cardEventActive, cards, itemName, kindOf, jstDay,
 } from '@minna/shared';
-import type { Action, CardDef, CardReward, CardTrade, GameEvent, PackType, Player } from '@minna/shared';
+import type { Action, CardDef, CardReward, CardTrade, GameEvent, PackType, Player, PromoRank } from '@minna/shared';
 
 const $ = (id: string) => document.getElementById(id)!;
+type FxKind = import('./card-fx3d.ts').FxKind;
+/** 3D の特別演出: ★5（黒い幕から）と、★4 以上が2枚以上（白い幕から） */
+const FX5: FxKind[] = ['garden', 'akari', 'stars'];
+const FX4: FxKind[] = ['fireworks', 'fukubiki', 'sakura'];
 /** 一枚絵があるカードの数（assets/cards/番号.webp、今のイベントは全部の144枚）。ないカードは、お店のアイテムの絵を使う */
 const CARD_ART_COUNT = 144;
 const hasArt = (id: number) => id >= 0 && id < CARD_ART_COUNT;
 /** 公開サイトは https://…/minna-merge/ のようにフォルダの中なので、絵の住所はページの場所から数える（頭に / を付けない） */
 const ART_V = '20261202';
 const cardArt = (id: number) => `assets/cards/${id}.webp?v=${ART_V}`;
-const packArt = (t: PackType) => new URL(`assets/ui/pack-${t}.png?v=${ART_V}`, document.baseURI).href;
+const packArt = (t: PackType | PromoRank) => new URL(`assets/ui/pack-${t}.png?v=${ART_V}`, document.baseURI).href;
 type Tab = 'mission' | 'pack' | 'album' | 'trade';
 const GIFT_NAME = ['', '白', '青', '赤', '紫'];
 
@@ -48,6 +52,7 @@ export class CardUi {
     private toast: (t: string) => void,
   ) {
     $('cardBtn').onclick = () => this.open();
+    setInterval(() => this.refresh(), 30_000);
     $('cardClose').onclick = () => ($('cardModal').hidden = true);
     $('cardModal').onclick = (e) => { if (e.target === $('cardModal')) $('cardModal').hidden = true; };
     for (const t of ['mission', 'pack', 'album', 'trade'] as Tab[]) {
@@ -78,11 +83,26 @@ export class CardUi {
     if (!$('cardModal').hidden) this.render();
   }
 
-  /** プレイヤーが変わったとき。イベント中だけボタンを出す */
+  /** イベントの残り（終わりの日の夜0時まで・日本時間）。long は画面の中に出す方 */
+  private leftText(long: boolean) {
+    const ms = Date.parse(`${CARD_EVENT.end}T00:00:00+09:00`) + 86400_000 - this.now();
+    const d = Math.floor(ms / 86400_000);
+    const h = Math.floor(ms / 3600_000);
+    const m = Math.max(1, Math.ceil(ms / 60_000));
+    if (!long) return d >= 1 ? `あと${d}日` : h >= 1 ? `あと${h}時間` : `あと${m}分`;
+    const [, mon, day] = CARD_EVENT.end.split('-').map(Number);
+    return `イベント終了まで ${d >= 1 ? `${d}日と${h % 24}時間` : h >= 1 ? `${h}時間${m % 60}分` : `${m}分`}（${mon}月${day}日の夜12時まで）`;
+  }
+
+  /** プレイヤーが変わったとき・30秒ごと。イベント中だけボタンを出す */
   refresh() {
     this.settleNote();
     const on = cardEventActive(this.now());
     $('cardBtn').hidden = !on;
+    if (on) {
+      $('cardLeft').textContent = this.leftText(false);
+      $('cardPeriod').textContent = this.leftText(true);
+    }
     if (!on) {
       $('cardModal').hidden = true;
       return;
@@ -156,7 +176,7 @@ export class CardUi {
       }
       if (e.t === 'cardPack') {
         if (this.pickId !== null && e.pack === undefined) this.pickId = null;
-        this.reveal(e.cards, e.fresh, e.stars, e.pack);
+        this.reveal(e.cards, e.fresh, e.stars, e.pack, e.promo);
       }
       if (e.t === 'cardTraded') this.toast(`${PACK_NAME[e.pack]}と交換しました。「パック」から開けられます`);
       if (e.t === 'cardSet') {
@@ -389,12 +409,12 @@ export class CardUi {
   }
 
   /** パックを開けた演出。続けて届いたら、OK のあとに順に見せる */
-  private reveal(ids: number[], fresh: boolean[], stars: number, pack?: PackType) {
-    this.rvQueue.push({ ids, fresh, stars, pack });
+  private reveal(ids: number[], fresh: boolean[], stars: number, pack?: PackType, promo?: PromoRank) {
+    this.rvQueue.push({ ids, fresh, stars, pack, promo });
     if (!this.rvBusy) void this.playNext();
   }
 
-  private rvQueue: { ids: number[]; fresh: boolean[]; stars: number; pack?: PackType }[] = [];
+  private rvQueue: { ids: number[]; fresh: boolean[]; stars: number; pack?: PackType; promo?: PromoRank }[] = [];
   private rvBusy = false;
   /** タップで早送り */
   private rvFast = false;
@@ -417,7 +437,7 @@ export class CardUi {
     }
     this.rvBusy = true;
     this.rvFast = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const { ids, fresh, stars, pack } = job;
+    const { ids, fresh, stars, pack, promo } = job;
     const all = cards();
     const got = ids.map((id, i) => ({ d: all[id], f: !!fresh[i] })).filter((x): x is { d: CardDef; f: boolean } => !!x.d);
     const defs = got.map((x) => x.d);
@@ -425,10 +445,16 @@ export class CardUi {
     // 演出の種類: ふつう(3) / ★4 確定(4) / ★4 以上が2枚以上(m) / ★5 確定(5)
     const hi = defs.filter((d) => d.star >= 4).length;
     const tier = best >= 5 ? '5' : hi >= 2 ? 'm' : best >= 4 ? '4' : '3';
-    // ★5 確定は「和の庭」、★4 以上が2枚以上は「花火」の3D演出（読み込みは先に始めておく）
-    const special = pack && !this.rvFast && (tier === '5' || tier === 'm') ? (tier === '5' ? 'garden' : 'fireworks') : null;
+    // ★5 が NEW なら「和の庭」、★4 以上が2枚以上で1枚でも NEW なら「花火」の3D演出（読み込みは先に始めておく）
+    // 持っているカードばかりのときは、3D を出さない（出てダブりだと、がっかりするので）
+    const newAt = (st: number) => got.some((x) => x.f && x.d.star >= st);
+    // どれが出るかは、それぞれ3つの中からランダム（開発中は window.__fx で決められる）
+    const group = !pack || this.rvFast ? null : tier === '5' && got.some((x) => x.f && x.d.star >= 5) ? FX5 : hi >= 2 && newAt(4) ? FX4 : null;
+    const forced = import.meta.env.DEV ? (window as unknown as { __fx?: FxKind }).__fx : undefined;
+    const special: FxKind | null = group ? (forced && group.includes(forced) ? forced : group[Math.floor(Math.random() * group.length)]!) : null;
+    const is5 = group === FX5;
     const fxMod = special ? import('./card-fx3d.ts').then((m) => { m.prepare(special); return m; }) : null;
-    const faceIdx = special ? defs.map((d, i) => (tier === '5' ? d.star >= 5 : d.star >= 4) ? i : -1).filter((i) => i >= 0).slice(0, tier === '5' ? 3 : 6) : [];
+    const faceIdx = special ? defs.map((d, i) => (is5 ? d.star >= 5 : d.star >= 4) ? i : -1).filter((i) => i >= 0).slice(0, is5 ? 3 : 6) : [];
     const facesP = Promise.all(faceIdx.map((i) => cardCanvas(defs[i]!)));
     const revealed = new Set<number>();
     const stage = $('cardReveal');
@@ -440,7 +466,7 @@ export class CardUi {
     stage.style.setProperty('--sa', '1');
     sparks.replaceChildren();
     $('pkWaves').replaceChildren();
-    $('cardRevealTitle').textContent = pack ? `${PACK_NAME[pack]}を開けた！` : 'カードをもらった！';
+    $('cardRevealTitle').textContent = promo ? `${PROMO_NAME[promo]}に昇格！` : pack ? `${PACK_NAME[pack]}を開けた！` : 'カードをもらった！';
     $('cardRevealStars').textContent = stars ? `ダブりのカードが星 ${stars} になりました` : '';
     $('pkHint').textContent = 'パックをタップして開けよう';
 
@@ -496,8 +522,10 @@ export class CardUi {
 
     // 開け口（パックの破れ目）の画面上の位置
     let mouth = { x: window.innerWidth / 2, y: window.innerHeight * 0.44 };
+    packEl.style.filter = '';
     if (pack) {
       packEl.style.setProperty('--img', `url("${packArt(pack)}")`);
+      if (promo) for (const t of ['silver', 'gold', 'rainbow'] as const) new Image().src = packArt(t);
       const { top, bottom } = tearClips(0.11);
       packEl.style.setProperty('--clipT', top);
       packEl.style.setProperty('--clipB', bottom);
@@ -507,13 +535,14 @@ export class CardUi {
       if (!this.rvFast) await tapPromise;
       this.rvTap = null;
       stage.classList.remove('ready');
+      if (promo) await this.promote(stage, packEl, promo);
       // ためて、ゆれて（当たりの多さ・強さで演出を分ける）
       await this.charge(stage, tier, hi);
       const r = packEl.getBoundingClientRect();
       mouth = { x: r.left + r.width / 2, y: r.top + r.height * 0.11 };
       let veil: HTMLElement | null = null;
       if (special && fxMod) {
-        veil = await this.playSpecial(special, stage, packEl, fxMod, facesP, hi, sparks, mouth.y);
+        veil = await this.playSpecial(special, is5, stage, packEl, fxMod, facesP, hi, sparks, mouth.y);
         if (veil) for (const i of faceIdx) revealed.add(i);
       }
       if (!veil) {
@@ -608,17 +637,17 @@ export class CardUi {
 
   /**
    * 3D の特別演出。終わると、画面をおおう幕（白）を返す。3D が使えないときは null（ふつうの演出にもどる）
-   * 和の庭: 破れる瞬間に、スロットのフリーズのように画面がいきなり真っ暗になって、音もなく止まる → 庭
-   * 花火: 破れて光があふれ → 白くなって → 夜空へ
+   * ★5（和の庭・灯り・天の川）: 破れる瞬間に、スロットのフリーズのように画面がいきなり真っ暗になって、音もなく止まる → 3D
+   * ★4 以上が2枚以上（花火・福引・桜吹雪）: 破れて光があふれ → 白くなって → 3D
    */
   private async playSpecial(
-    kind: 'garden' | 'fireworks', stage: HTMLElement, packEl: HTMLElement,
+    kind: FxKind, is5: boolean, stage: HTMLElement, packEl: HTMLElement,
     fxMod: Promise<typeof import('./card-fx3d.ts')>, facesP: Promise<HTMLCanvasElement[]>, hi: number, sparks: HTMLElement, mouthY: number,
   ): Promise<HTMLElement | null> {
     const veil = document.createElement('div');
     veil.className = 'pk-veil';
     try {
-      if (kind === 'garden') {
+      if (is5) {
         veil.style.background = '#000';
         veil.style.opacity = '1';
         stage.append(veil);
@@ -638,8 +667,7 @@ export class CardUi {
         packEl.hidden = true;
       }
       const [m, faces] = await Promise.all([fxMod, facesP]);
-      if (kind === 'garden') await m.playGarden(stage, faces, veil);
-      else await m.playFireworks(stage, faces, veil, hi);
+      await m.play(kind, stage, faces, veil, hi);
       return veil;
     } catch (e) {
       console.warn('3D の演出を出せませんでした', e);
@@ -647,6 +675,107 @@ export class CardUi {
       packEl.hidden = false;
       return null;
     }
+  }
+
+  /**
+   * 木のパックの昇格演出。ゆれた直後にふっと止まって暗くなる → 光が吸いこまれる → 白くはじけてパックが変わる。
+   * 銀 → 金 → 虹と1段ずつ。段が上がるほど、ためが長く、光も強い。虹は「★5 2枚確定！」
+   */
+  private async promote(stage: HTMLElement, packEl: HTMLElement, promo: PromoRank) {
+    const order: PromoRank[] = ['silver', 'gold', 'rainbow'];
+    const steps = order.slice(0, order.indexOf(promo) + 1);
+    const COL: Record<PromoRank, [string, string, string]> = {
+      silver: ['#9cc8ff', '#f2f8ff', '#8fa8c6'],
+      gold: ['#ffc53d', '#fff3b0', '#e8960f'],
+      rainbow: ['#ff8fe0', '#ffffff', '#c58cff'],
+    };
+    const mk = (cls: string, box: HTMLElement) => { const el = document.createElement('div'); el.className = cls; box.append(el); return el; };
+    const back = mk('pr-back', stage);
+    const front = mk('pr-front', stage);
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    // ゆれて…ふっと止まる（何かが起きる）
+    stage.classList.add('shake');
+    await this.wait(380);
+    stage.classList.remove('shake');
+    stage.classList.add('promo');
+    await this.wait(520);
+    let banner: HTMLElement | null = null;
+    let rays: HTMLElement | null = null;
+    for (let k = 0; k < steps.length; k++) {
+      const to = steps[k]!;
+      const [c, c1, c2] = COL[to];
+      const last = k === steps.length - 1;
+      stage.style.setProperty('--prc', c);
+      // ため: パックが強くゆれ、まわりから光のつぶが吸いこまれ、うしろの光の玉がふくらむ
+      const charge = [1000, 1200, 1500][k]!;
+      stage.style.setProperty('--sa', String(0.9 + k * 0.6));
+      stage.classList.add('shake');
+      if (banner) {
+        const b = banner;
+        void b.animate([{ opacity: 1 }, { opacity: 0, transform: 'scale(0.8)' }], { duration: 220, fill: 'forwards' }).finished.then(() => b.remove());
+        banner = null;
+      }
+      const orb = mk('pr-orb', back);
+      orb.animate([{ opacity: 0, transform: 'scale(0.2)' }, { opacity: 0.95, transform: 'scale(1.15)' }], { duration: charge, easing: 'ease-in', fill: 'forwards' });
+      for (let i = 0, n = 22 + k * 10; i < n; i++) {
+        const d = mk('pr-dot', front);
+        const a = Math.random() * Math.PI * 2;
+        const r = Math.max(vw, vh) * (0.35 + Math.random() * 0.3);
+        const sz = 0.6 + Math.random() * 1.2;
+        void d.animate(
+          [
+            { opacity: 0, transform: `translate(${Math.cos(a) * r}px, ${Math.sin(a) * r}px) scale(${sz})` },
+            { opacity: 1, offset: 0.3 },
+            { opacity: 0.9, transform: `translate(0, 0) scale(${sz * 0.4})` },
+          ],
+          { duration: 520 + Math.random() * 380, delay: Math.random() * (charge - 650), easing: 'cubic-bezier(.55,0,.9,.4)', fill: 'both' },
+        ).finished.then(() => d.remove());
+      }
+      await this.wait(charge);
+      // はじける: 白い光・衝撃の輪・光の筋・画面ゆれ。その瞬間にパックが変わる
+      stage.classList.remove('shake');
+      void orb.animate([{ opacity: 0.95 }, { opacity: 0, transform: 'scale(1.8)' }], { duration: 300, fill: 'forwards' }).finished.then(() => orb.remove());
+      const flash = mk('pr-flash', front);
+      void flash.animate([{ opacity: 1 }, { opacity: 1, offset: 0.15 }, { opacity: 0 }], { duration: last ? 1000 : 650, easing: 'ease-out', fill: 'forwards' }).finished.then(() => flash.remove());
+      packEl.style.setProperty('--img', `url("${packArt(to)}")`);
+      packEl.style.filter = `drop-shadow(0 0 ${10 + k * 6}px ${c}) drop-shadow(0 0 ${28 + k * 14}px ${c})`;
+      packEl.animate([{ scale: '1.5' }, { scale: '0.9', offset: 0.35 }, { scale: '1.06', offset: 0.65 }, { scale: '1' }], { duration: 650, easing: 'ease-out' });
+      const amp = 10 + k * 6;
+      stage.animate(
+        [{ translate: '0 0' }, { translate: `${-amp}px ${amp * 0.6}px` }, { translate: `${amp * 0.8}px ${-amp * 0.7}px` }, { translate: `${-amp * 0.5}px ${amp * 0.4}px` }, { translate: `${amp * 0.3}px 0` }, { translate: '0 0' }],
+        { duration: 420, easing: 'ease-out' },
+      );
+      for (let i = 0; i < (last ? 3 : 2); i++) {
+        const ring = mk('pr-ring', front);
+        void ring.animate([{ opacity: 1, transform: 'scale(0.3)' }, { opacity: 0, transform: `scale(${3 + i})` }], { duration: 700 + i * 220, delay: i * 120, easing: 'cubic-bezier(.1,.7,.3,1)', fill: 'both' }).finished.then(() => ring.remove());
+      }
+      rays?.remove();
+      rays = mk(`pr-rays${to === 'rainbow' ? ' rb' : ''}`, back);
+      rays.style.setProperty('--prc', c);
+      rays.animate([{ opacity: 0, scale: '0.5' }, { opacity: 1, scale: '1' }], { duration: 450, easing: 'ease-out', fill: 'forwards' });
+      stage.style.setProperty('--glow2', c);
+      this.burst($('pkSparks'), 0, 5);
+      if (to === 'rainbow') this.confetti($('pkWaves'));
+      // 文字: 大きく飛びこんで、ぴたっと止まる
+      banner = mk(`pr-banner${to === 'rainbow' ? ' rb' : ''}`, front);
+      banner.style.cssText = `--c:${c};--c1:${c1};--c2:${c2}`;
+      banner.innerHTML = `<small>ランクアップ！</small><b>${PROMO_NAME[to]}</b>${to === 'rainbow' ? '<em>★5 2枚確定！</em>' : ''}`;
+      banner.animate(
+        [{ opacity: 0, transform: 'scale(2.6)', filter: 'blur(10px)' }, { opacity: 1, transform: 'scale(0.92)', filter: 'blur(0)', offset: 0.55 }, { transform: 'scale(1)' }],
+        { duration: 520, easing: 'cubic-bezier(.2,.9,.3,1)' },
+      );
+      banner.querySelector('em')?.animate(
+        [{ opacity: 0, transform: 'scale(0.4)' }, { opacity: 1, transform: 'scale(1.25)', offset: 0.6 }, { opacity: 1, transform: 'scale(1)' }],
+        { duration: 480, delay: 650, easing: 'ease-out', fill: 'both' },
+      );
+      await this.wait(last ? (to === 'rainbow' ? 2000 : 1300) : 950);
+    }
+    // もとの流れ（ため → 開ける）へ
+    stage.classList.remove('promo');
+    stage.style.removeProperty('--glow2');
+    for (const el of [back, front]) void el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 350, fill: 'forwards' }).finished.then(() => el.remove());
+    await this.wait(300);
   }
 
   /** パックを破る前の「ため」。当たりの予告になる */

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { GLOW_ENERGY, GEN_WORK_TIER, PROTOCOL, cellAt, kindOf } from '@minna/shared';
+import { GOAL_BLOCK, blockInPlay, syncWorldToCommons, GLOW_ENERGY, GEN_WORK_TIER, PROTOCOL, cellAt, kindOf } from '@minna/shared';
 import type { S2C, WorldJson } from '@minna/shared';
 import { Room, originAllowed } from '../src/room.ts';
 import type { Config } from '../src/config.ts';
@@ -330,6 +330,69 @@ test('倉庫と注文は通信で使え、起動し直しても残る', async ()
   assert.deepEqual(back.orders.map((o) => o.id), orderIds);
   assert.equal(back.coins, coins);
   await second.room.stop();
+});
+
+test('共通納品: シャッターが全部開いたあと、みんなの納品がそろうと、オンラインの人だけにスタミナ50', async () => {
+  const first = await startRoom();
+  const { room } = first;
+  const a = new Bot(first.port);
+  const b = new Bot(first.port);
+  const c = new Bot(first.port);
+  const ja = await a.join('Aさん');
+  const jb = await b.join('Bさん');
+  const jc = await c.join('Cさん');
+  // Cさんは、いなくなってから達成する
+  c.close();
+  for (let i = 0; i < 60 && (room as unknown as { onlineIds(): string[] }).onlineIds().length > 2; i++) await new Promise((r) => setTimeout(r, 20));
+  const gen = myGen(ja.world, ja.playerId);
+  const wa = room.worlds.get(ja.playerId)!;
+  const pa = wa.players.get(ja.playerId)!;
+  a.act({ t: 'tap', gen: gen.id });
+  const sp = await a.waitFor((m) => isBatch(m) && m.ops.some((o) => o.t === 'spawn' && o.from === gen.cell));
+  const it = isBatch(sp) ? sp.ops.find((o) => o.t === 'spawn' && o.from === gen.cell) : undefined;
+  assert.ok(it && it.t === 'spawn');
+  // 全部開いていて、共通納品があと1個、ということにする
+  for (let i = 0; i < room.commons.blocks.length; i++) if (blockInPlay(i)) room.commons.blocks[i] = 1;
+  room.commons.orders = [{ id: room.commons.nextId++, block: GOAL_BLOCK, owner: 'bread', needs: [{ kind: it.item.kind, count: 6, have: 5 }], contributors: { [jb.playerId]: 5 } }];
+  for (const w of room.worlds.values()) syncWorldToCommons(w, room.commons, Math.random);
+  const energy = (id: string) => Math.floor(room.worlds.get(id)!.players.get(id)!.energy);
+  const before = [energy(jb.playerId), energy(jc.playerId)];
+  pa.orders[0]!.needs = [{ kind: it.item.kind, count: 1, have: 0 }];
+  a.act({ t: 'deliver', order: pa.orders[0]!.id, item: it.item.id });
+  for (const bot of [a, b]) {
+    const m = await bot.waitFor((x) => isBatch(x) && x.events.some((e) => e.t === 'goalDone'));
+    assert.ok(isBatch(m));
+    const g = m.events.find((e) => e.t === 'goalDone');
+    assert.ok(g && g.t === 'goalDone' && g.energy === 50 && g.count === 6);
+    assert.equal(m.events.filter((e) => e.t === 'goalDone').length, 1);
+    assert.ok(!m.events.some((e) => e.t === 'unlock'));
+  }
+  assert.ok(energy(jb.playerId) >= before[0]! + 50 && energy(jb.playerId) <= before[0]! + 51);
+  assert.equal(energy(jc.playerId), before[1]);
+  // 次の品物が、全員の盤面に同じものとして出る
+  assert.equal(room.commons.orders.length, 1);
+  assert.equal(room.commons.orders[0]!.block, GOAL_BLOCK);
+  assert.equal(room.commons.orders[0]!.needs[0]!.have, 0);
+  for (const w of room.worlds.values()) assert.deepEqual(w.worldOrders, room.commons.orders);
+  a.close();
+  b.close();
+  await room.stop();
+});
+
+test('共通納品: 入った人がだれも作れない品物だったら、進んだ数はそのままで品物が差しかわる', async () => {
+  const first = await startRoom();
+  const { room } = first;
+  for (let i = 0; i < room.commons.blocks.length; i++) if (blockInPlay(i)) room.commons.blocks[i] = 1;
+  room.commons.orders = [{ id: room.commons.nextId++, block: GOAL_BLOCK, owner: 'fish', needs: [{ kind: kindOf('fish', 4), count: 10, have: 7 }], contributors: {} }];
+  const a = new Bot(first.port);
+  const ja = await a.join('Aさん');
+  const n = room.commons.orders[0]!.needs[0]!;
+  assert.equal(Math.floor(n.kind / 100), Math.floor(kindOf('bread', 1) / 100));
+  assert.equal(n.have, 7);
+  assert.equal(n.count, 10);
+  assert.deepEqual(ja.world.worldOrders, room.commons.orders);
+  a.close();
+  await room.stop();
 });
 
 test('みんなのシャッター: 1人の納品がほかの人にすぐ届き、そろうと全員の盤面の同じ場所が開く', async () => {

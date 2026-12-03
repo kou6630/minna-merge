@@ -2,8 +2,8 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  CARD_EVENT, CARD_MISSIONS, CARD_PICK_COST, CARD_PITY, CARD_SET_MIX, CARD_TRADE, PACK_TO_COINS, STAR_TO_COINS, addPlayer, apply, cardState, cardTrackEvents, cards, cellAt,
-  emptyWorld, kindOf, mulberry32, parseAction,
+  CARD_EVENT, CARD_MISSIONS, CARD_PICK_COST, CARD_PITY, CARD_SET_MIX, CARD_TRADE, PACK_TO_COINS, PROMO_RATE, STAR_TO_COINS, addPlayer, apply, cardState, cardTrackEvents, cards, cellAt,
+  emptyWorld, kindOf, mulberry32, openPack, parseAction,
 } from '../src/index.ts';
 import type { Item, Player, World } from '../src/index.ts';
 
@@ -83,12 +83,61 @@ test('パックの枚数と、必ず出る★', () => {
       assert.ok(r.ok);
       const e = r.events.find((x) => x.t === 'cardPack');
       assert.ok(e && e.t === 'cardPack');
+      if (e.promo) continue; // 木の昇格は下のテストで
       assert.equal(e.cards.length, n);
       assert.ok(Math.max(...e.cards.map((id) => all[id]!.star)) >= min);
     }
   }
   const r = apply(w, 'a', { t: 'cardOpen', pack: 'gold' }, T0, rng);
   assert.ok(!r.ok && r.reason === 'no-pack');
+});
+
+test('木のパックの昇格: 銀・金・虹（虹は★5が2枚で、1枚は持っていない★5）', () => {
+  on();
+  const all = cards();
+  const seq = (vals: number[]) => { const rest = mulberry32(3); return () => (vals.length ? vals.shift()! : rest()); };
+  const open = (vals: number[], prep?: (c: ReturnType<typeof cardState> & object) => void) => {
+    const { w, p } = setup();
+    const c = cardState(p, T0)!;
+    prep?.(c);
+    c.packs.wood = 1;
+    const r = apply(w, 'a', { t: 'cardOpen', pack: 'wood' }, T0, seq(vals));
+    assert.ok(r.ok);
+    const e = r.events.find((x) => x.t === 'cardPack');
+    assert.ok(e && e.t === 'cardPack');
+    return e;
+  };
+  const plain = open([0.5]);
+  assert.equal(plain.promo, undefined);
+  assert.equal(plain.cards.length, 4);
+  const silver = open([0.01, 0.1]);
+  assert.equal(silver.promo, 'silver');
+  assert.equal(silver.cards.length, 5);
+  const gold = open([0.01, 0.5]);
+  assert.equal(gold.promo, 'gold');
+  assert.equal(gold.cards.length, 6);
+  // ★5 を1枚だけ残して全部持っている → 虹の5枚目は、その1枚
+  const fives = all.filter((d) => d.star === 5);
+  const left = fives[3]!.id;
+  const rb = open([0.01, 0.99], (c) => { for (const d of fives) if (d.id !== left) c.owned[d.id] = 1; });
+  assert.equal(rb.promo, 'rainbow');
+  assert.equal(rb.cards.length, 6);
+  assert.equal(all[rb.cards[4]!]!.star, 5);
+  assert.equal(all[rb.cards[5]!]!.star, 5);
+  assert.equal(rb.cards[4], left);
+  assert.equal(rb.fresh[4], true);
+});
+
+test('木のパックの昇格は、だいたい3%', () => {
+  on();
+  const { p } = setup();
+  const c = cardState(p, T0)!;
+  const r = mulberry32(11);
+  const N = 20000;
+  let n = 0;
+  c.packs.wood = N;
+  for (let i = 0; i < N; i++) if (openPack(c, 'wood', r).promo) n++;
+  assert.ok(Math.abs(n / N - PROMO_RATE) < 0.005, `${n / N}`);
 });
 
 test('天井: ★5が出ないまま10回目の金のパックは、持っていない★5が必ず出る', () => {

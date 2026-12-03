@@ -102,6 +102,19 @@ export async function loadTextures(app: Application, m: Manifest): Promise<TexBa
   // 半開きの箱の手前の面（中のアイテムの前に重ねる。絵の下 48%）
   const maxStar = await load('assets/ui/maxstar.png', 0xff5fa8);
   const gift50 = await load('assets/ui/gift50.png', 0xe8407a);
+  // シャボン玉（はじけるのは 6 コマ、横に並んだ1枚の絵）
+  const loadFx = async (src: string) => {
+    try {
+      return await Assets.load<Texture>(src);
+    } catch {
+      return null;
+    }
+  };
+  const bubble = await loadFx('assets/fx/bubble.png');
+  const popSheet = await loadFx('assets/fx/bubble-pop.png');
+  const bubblePop = popSheet
+    ? Array.from({ length: 6 }, (_, i) => new Texture({ source: popSheet.source, frame: new Rectangle(i * popSheet.height, 0, popSheet.height, popSheet.height) }))
+    : [];
   const boxFront = new Texture({ source: boxOpen.source, frame: new Rectangle(boxOpen.frame.x, boxOpen.frame.y + Math.round(boxOpen.height * 0.52), boxOpen.width, boxOpen.height - Math.round(boxOpen.height * 0.52)) });
   return {
     item(kind) {
@@ -119,6 +132,8 @@ export async function loadTextures(app: Application, m: Manifest): Promise<TexBa
     boxFront,
     maxStar,
     gift50,
+    bubble,
+    bubblePop,
     owner(key) {
       return owners.get(key) ?? null;
     },

@@ -1,8 +1,8 @@
 // 盤面の描画（PixiJS）。ルールは持たず、ops を受けて見た目を合わせるだけ。
 import { Application, Container, Graphics, Sprite, Text, TilingSprite } from 'pixi.js';
 import type { Texture, Ticker } from 'pixi.js';
-import { BLOCK, BLOCKS_X, GIFTS, H, PLAY_CELLS_X, PLAY_CELLS_Y, PLAY_Y0, W, blockInPlay, cellX, cellY, isGeneratorKind, isGiftKind, isWorkingGenerator, maxTierOfKind, tierOfKind, waitingShutters } from '@minna/shared';
-import type { CursorInfo, GameEvent, Item, Op, World, WorldOrder } from '@minna/shared';
+import { BUBBLE_MS, GOAL_BLOCK, BLOCK, BLOCKS_X, GIFTS, H, PLAY_CELLS_X, PLAY_CELLS_Y, PLAY_Y0, W, blockInPlay, cellX, cellY, isGeneratorKind, isGiftKind, isWorkingGenerator, maxTierOfKind, tierOfKind, waitingShutters } from '@minna/shared';
+import type { Bubble, CursorInfo, GameEvent, Item, Op, World, WorldOrder } from '@minna/shared';
 import { Tweens, ease } from './tween.ts';
 
 export const CELL = 64;
@@ -36,6 +36,9 @@ export type TexBank = {
   /** 最大レベルのアイテムの右下に付けるピンクの星 */
   maxStar: Texture;
   gift50: Texture;
+  /** シャボン玉。読めなかったら null（コードで描いた丸を使う） */
+  bubble: Texture | null;
+  bubblePop: Texture[];
   owner(key: string): Texture | null;
 };
 
@@ -77,6 +80,11 @@ export class Board {
   /** タップ直後のドキドキ（id → 強く震える終わりの時刻） */
   private suspenseUntil = new Map<number, number>();
   private stopDragWobble?: () => void;
+  /** シャボン玉の絵（id → 絵）。中身は src.world の自分のデータ */
+  private bubbleViews = new Map<number, { c: Container; arc: Graphics; cell: number; x: number; y: number }>();
+  private bubbleLayer = new Container();
+  /** サーバーの時計（シャボンの残り時間に使う） */
+  now: () => number = Date.now;
 
   constructor(
     private app: Application,
@@ -87,13 +95,14 @@ export class Board {
     this.tweens = new Tweens(app.ticker);
     app.stage.addChild(this.cam);
     this.cam.addChild(
-      this.groundLayer, this.signLayer, this.selGfx, this.hoverGfx, this.itemLayer, this.fxLayer, this.topLayer,
+      this.groundLayer, this.signLayer, this.selGfx, this.hoverGfx, this.itemLayer, this.bubbleLayer, this.fxLayer, this.topLayer,
       this.cursorLayer,
     );
     for (let i = 0; i < BLOCKS_X * BLOCKS_X; i++) this.drawBlock(i);
     for (const it of src.world.items.values()) this.addItem(it);
     this.waiting = waitingShutters(src.world.worldOrders);
     for (const o of src.world.worldOrders) this.drawSign(o);
+    app.ticker.add(() => this.tickBubbles());
     app.ticker.add(() => this.tickCursors());
     app.ticker.add(() => this.tickGifts());
   }
@@ -540,7 +549,84 @@ export class Board {
     }, { key: label, ease: ease.linear });
   }
 
+  // ---------- シャボン玉 ----------
+
+  /** そのマスに浮かんでいるシャボン（その上に物がないときだけ） */
+  bubbleAt(cell: number): Bubble | undefined {
+    if (cell < 0 || this.src.world.cells[cell]) return undefined;
+    return this.src.world.players.get(this.me)?.bubbles?.find((b) => b.cell === cell && b.until > this.now());
+  }
+
+  /** シャボンがはじける（6コマの絵。1コマ目のシャボンは、コマの 0.736 倍の大きさ） */
+  private popBubbleFx(x: number, y: number) {
+    const frames = this.tex.bubblePop;
+    if (!frames.length || this.reducedMotion.matches) {
+      this.burst(x, y, 0xa8e4ff, 9);
+      return;
+    }
+    const size = (CELL * 0.88) / 0.736;
+    const sp = new Sprite({ texture: frames[0]!, anchor: 0.5 });
+    sp.setSize(size);
+    sp.position.set(x, y);
+    this.fxLayer.addChild(sp);
+    this.tweens.add(420, (k) => {
+      sp.texture = frames[Math.min(frames.length - 1, Math.floor(k * frames.length))]!;
+      sp.setSize(size * (1 + k * 0.25));
+    }, { key: sp, ease: ease.linear, done: () => sp.destroy() });
+  }
+
+  private tickBubbles() {
+    const now = this.now();
+    const list = (this.src.world.players.get(this.me)?.bubbles ?? []).filter((b) => b.until > now);
+    const ids = new Set(list.map((b) => b.id));
+    for (const [id, v] of this.bubbleViews) {
+      if (ids.has(id)) continue;
+      // 消えた: はじける（時間切れでも、割ったときも）
+      this.popBubbleFx(v.c.x, v.c.y);
+      v.c.destroy({ children: true });
+      this.bubbleViews.delete(id);
+    }
+    const t = performance.now() / 1000;
+    const still = this.reducedMotion.matches;
+    for (const b of list) {
+      let v = this.bubbleViews.get(b.id);
+      const to = this.cellCenter(b.cell);
+      if (!v) {
+        const c = new Container();
+        const tex = this.tex.item(b.kind);
+        const sp = new Sprite(tex);
+        sp.anchor.set(0.5);
+        sp.scale.set(Math.min((CELL * 0.56) / tex.width, (CELL * 0.56) / tex.height));
+        const R = CELL * 0.44;
+        const film = this.tex.bubble ? new Sprite({ texture: this.tex.bubble, anchor: 0.5, width: R * 2.04, height: R * 2.04 }) : new Graphics()
+          .circle(0, 0, R).fill({ color: 0xbfeaff, alpha: 0.34 }).stroke({ width: 2.5, color: 0xe9fbff, alpha: 0.95 })
+          .circle(0, 0, R - 3.5).stroke({ width: 2, color: 0xffb8e6, alpha: 0.5 })
+          .ellipse(-R * 0.38, -R * 0.46, R * 0.26, R * 0.15).fill({ color: 0xffffff, alpha: 0.85 })
+          .circle(R * 0.45, R * 0.4, R * 0.08).fill({ color: 0xffffff, alpha: 0.7 });
+        const arc = new Graphics();
+        c.addChild(sp, film, arc);
+        c.position.set(to.x, to.y);
+        this.bubbleLayer.addChild(c);
+        v = { c, arc, cell: b.cell, x: to.x, y: to.y };
+        this.bubbleViews.set(b.id, v);
+      }
+      v.cell = b.cell;
+      // 物が置かれてとなりへよけたときは、ふわっと動く
+      v.x += (to.x - v.x) * 0.16;
+      v.y += (to.y - v.y) * 0.16;
+      const bob = still ? 0 : Math.sin(t * 2.1 + b.id * 1.7) * 3;
+      v.c.position.set(v.x + (still ? 0 : Math.sin(t * 1.3 + b.id) * 1.5), v.y + bob);
+      const left = b.until - now;
+      // 残り5秒は、すけて点滅する
+      v.c.alpha = left < 5000 ? (still ? 0.6 : 0.62 + 0.38 * Math.sin(t * 9)) : 1;
+      const k = Math.max(0, Math.min(1, left / BUBBLE_MS));
+      v.arc.clear().arc(0, 0, CELL * 0.47, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * k).stroke({ width: 3, color: left < 5000 ? 0xff7a59 : 0x49b6ea });
+    }
+  }
+
   private drawSign(o: WorldOrder) {
+    // 共通納品は場所がないので、看板は出さない（左の注文の上に出る）
+    if (o.block === GOAL_BLOCK) return;
     this.signs.get(o.id)?.destroy({ children: true });
     const size = BLOCK * CELL;
     const c = new Container();

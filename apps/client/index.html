@@ -78,6 +78,7 @@
       <button id="cardBtn" class="pill pill-btn card-entry" type="button" title="カード集め" hidden>
         <img class="card-entry-ic" src="assets/ui/cards.png?v=20261202" alt="" draggable="false" />
         <b>カード</b>
+        <small id="cardLeft" class="card-left"></small>
         <span id="cardBadge" class="story-badge" hidden>0</span>
       </button>
       <button id="shopBtn" class="pill pill-btn shop-entry" type="button" title="みんなのショップ" hidden>
@@ -99,6 +100,7 @@
       </div>
       <div class="info-btns">
         <button id="refillBtn" class="btn btn-refill" type="button" hidden></button>
+        <button id="bubbleBtn" class="btn btn-refill" type="button" hidden>割る<span class="gem-price"><img src="assets/ui/gem.png" alt="ジェム" /><b id="bubbleCost"></b></span></button>
         <button id="trashBtn" class="icon-btn btn-trash" type="button" title="ゴミ箱に入れる" hidden>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6l1 2h4v2H4V5h4l1-2Zm-3 6h12l-1 12H7L6 9Zm4 2v8h1.6v-8H10Zm3.4 0v8H15v-8h-1.6Z" /></svg>
         </button>
@@ -129,6 +131,13 @@
 
     <aside id="dock" class="dock" hidden>
       <div class="dock-head"><b>注文</b><small id="ordersNext"></small></div>
+      <!-- シャッターが全部開いたあと: みんなの共通納品（お客さんの注文で渡すと数が進む） -->
+      <div id="goalBox" class="goal-box" hidden>
+        <b>みんなの共通納品</b>
+        <div class="goal-row"><img id="goalImg" alt="" draggable="false" /><span id="goalNum"></span></div>
+        <i class="goal-bar"><i id="goalFill"></i></i>
+        <small>達成でオンラインの全員に<br /><img src="assets/ui/energy.png" alt="スタミナ" /> +<span id="goalEnergy"></span></small>
+      </div>
       <div id="orders" class="orders"></div>
       <!-- 受け取り枠: 報酬でもらったアイテム。タップでもらった順に盤面へ -->
       <button id="inboxBtn" class="inbox-btn is-empty" type="button" title="もらったアイテム。タップすると盤面に出る">
@@ -193,6 +202,7 @@
           <span class="shop-coins cstar">★ <b id="cardStars">0</b></span>
           <button id="cardClose" class="icon-btn book-close" type="button" title="閉じる">×</button>
         </div>
+        <p id="cardPeriod" class="card-period"></p>
         <div class="shop-tabs">
           <button id="cardTab-mission" class="shop-tab on" type="button">ミッション</button>
           <button id="cardTab-pack" class="shop-tab" type="button">パック</button>

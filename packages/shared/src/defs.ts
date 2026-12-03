@@ -190,6 +190,26 @@ export function orderCoins(kind: number, count = 1): number {
 export const ENERGY_MAX = 100;
 export const ENERGY_REGEN_SEC = 60;
 
+// ---- シャボン玉 ----
+/** Lv4 以上ができる合成をすると、同じアイテムがシャボンに入って出る。BUBBLE_MS で消える */
+export const BUBBLE_MIN_TIER = 4;
+export const BUBBLE_MS = 30_000;
+/** シャボンを出す広さ（合成したマスから何マス先まで） */
+export const BUBBLE_RADIUS = 4;
+/** シャボンを割るジェム（Lv4・5・6・7・8。アイテムの最高レベルは 8） */
+const BUBBLE_GEMS = [5, 10, 20, 25, 35];
+export function bubbleCost(kind: number): number {
+  return BUBBLE_GEMS[Math.max(0, Math.min(BUBBLE_GEMS.length - 1, (kind % 100) - BUBBLE_MIN_TIER))]!;
+}
+
+// ---- みんなの共通納品（シャッターが全部開いたあと） ----
+/** 達成したとき、オンラインの人がもらうスタミナ（上限をこえてもよい） */
+export const GOAL_ENERGY = 50;
+/** 必要な数: 1人あたり GOAL_PER_PERSON 個（GOAL_MIN〜GOAL_MAX）。試算では、使ったスタミナの15〜19%が戻る */
+export const GOAL_PER_PERSON = 5;
+export const GOAL_MIN = 5;
+export const GOAL_MAX = 50;
+
 // ---- ジェムの使い道 ----
 /**
  * スタミナ回復: GEM_ENERGY_COST ジェムで +GEM_ENERGY_AMOUNT（上限をこえてもよい）。

@@ -282,7 +282,8 @@
   "cards": "assets/ui/cards.png",
   "pack-gold": "assets/ui/pack-gold.png",
   "pack-silver": "assets/ui/pack-silver.png",
-  "pack-wood": "assets/ui/pack-wood.png"
+  "pack-wood": "assets/ui/pack-wood.png",
+  "pack-rainbow": "assets/ui/pack-rainbow.png"
  },
  "bg": {
   "ground": "assets/bg/ground.jpg",

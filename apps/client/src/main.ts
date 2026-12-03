@@ -56,6 +56,7 @@ async function boot(conn: Conn, opts?: { previewMode?: boolean }) {
   const manifest = await loadManifest();
   const tex = await loadTextures(app, manifest);
   const board = new Board(app, tex, conn, conn.me);
+  board.now = () => conn.now();
   new ResizeObserver(() => {
     app.resize();
     board.onResize();
@@ -227,6 +228,10 @@ async function boot(conn: Conn, opts?: { previewMode?: boolean }) {
     if (!tryBusy('gem')) return;
     if (!conn.send({ t: 'refillGen', gen: it.id })) done('gem');
   };
+  hud.onPopBubble = (id) => {
+    if (!tryBusy('gem')) return;
+    if (!conn.send({ t: 'popBubble', bubble: id })) done('gem');
+  };
   hud.onBuyEnergy = () => {
     if (!tryBusy('gem')) return;
     if (!conn.send({ t: 'buyEnergy' })) done('gem');
@@ -318,6 +323,11 @@ async function boot(conn: Conn, opts?: { previewMode?: boolean }) {
           if (e.what === 'energy') {
             hud.closeGemShop();
             hud.toast(`スタミナ +${e.energy}！　ジェム -${e.gems}`);
+          } else if (e.what === 'bubble') {
+            if (e.cell !== undefined) board.deliverFx(e.cell);
+            const it = e.item === undefined ? undefined : conn.world.items.get(e.item);
+            input.selectItem(it);
+            hud.toast(`シャボンが割れた！${it ? ` ${itemName(it.kind)}が使えるようになった` : ''}　ジェム -${e.gems}`);
           } else if (e.gen !== undefined) {
             const g = conn.world.items.get(e.gen);
             if (g) {
@@ -332,6 +342,14 @@ async function boot(conn: Conn, opts?: { previewMode?: boolean }) {
           delivery = undefined;
         }
         if (e.t === 'shutterGive' && e.player !== conn.me) onGive(e);
+        if (e.t === 'goalDone') {
+          for (const [key, g] of [...gives]) {
+            window.clearTimeout(g.timer);
+            showGive(key);
+          }
+          hud.toast(`共通納品を達成！ ${itemName(e.kind)} ${e.count}個　オンラインのみんなにスタミナ +${e.energy}`);
+          hud.reina(`みんなの納品が${e.count}個そろったよ！ 今いるみんなに、スタミナ${e.energy}をプレゼント！`);
+        }
         if (e.t === 'unlock') {
           // まとめて待っている納品の知らせを先に出す（「そろった！」→「開けた！」の順）
           for (const [key, g] of [...gives]) {
@@ -369,7 +387,7 @@ async function boot(conn: Conn, opts?: { previewMode?: boolean }) {
     reject(reason, text, action) {
       if (action.t === 'takeReward') done('take');
       if (action.t === 'undoSell') hud.undoFailed();
-      if (action.t === 'refillGen' || action.t === 'buyEnergy') done('gem');
+      if (action.t === 'refillGen' || action.t === 'buyEnergy' || action.t === 'popBubble') done('gem');
       input.onReject(action);
       cardUi.onReject(action);
       story.onReject(action);

@@ -262,6 +262,12 @@ export class Input {
     const it = id ? w.items.get(id) : undefined;
     if (!it) {
       this.selectItem(undefined);
+      // シャボン玉: 下の枠に、割るボタンとジェムの数を出す（ここではまだ使わない）
+      const b = this.board.bubbleAt(cell);
+      if (b) {
+        this.board.select(cell);
+        this.hud.showBubble(b.id);
+      }
       return;
     }
     // 1回目のタップは選ぶだけ。選んでいる物をもう一度タップすると、発生器は出す・プレゼント箱は開ける

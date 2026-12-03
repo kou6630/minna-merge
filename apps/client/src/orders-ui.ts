@@ -243,7 +243,7 @@ export class OrdersUi {
           // シャッターも待っているアイテム
           const k = document.createElement('i');
           k.className = 'shutter-mark';
-          k.title = 'シャッターも開きに近づく';
+          k.title = 'シャッター（全部開いたあとは共通納品）の数も進む';
           s.classList.add('for-shutter');
           s.appendChild(k);
         }
