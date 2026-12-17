@@ -1,0 +1,1109 @@
+{
+ "ppu": 96,
+ "proj": {
+  "X": [
+   0.7071,
+   0,
+   -0.7071
+  ],
+  "Y": [
+   0.4545,
+   -0.766,
+   0.4545
+  ]
+ },
+ "note": "ax, ay＝その物の足もと（原点）が絵のどこか。表（cw×ch のコマ）の動物は、行＝向き8つ（k×45°、0＝左下を向く）、列＝acts のコマ",
+ "sprites": {
+  "sprites/farmhouse": {
+   "file": "sprites/farmhouse.webp",
+   "w": 823,
+   "h": 602,
+   "ax": 353.7,
+   "ay": 392.4
+  },
+  "sprites/barn": {
+   "file": "sprites/barn.webp",
+   "w": 752,
+   "h": 592,
+   "ax": 300.3,
+   "ay": 402
+  },
+  "sprites/silo": {
+   "file": "sprites/silo.webp",
+   "w": 538,
+   "h": 501,
+   "ax": 121.2,
+   "ay": 421.8
+  },
+  "sprites/bakery": {
+   "file": "sprites/bakery.webp",
+   "w": 403,
+   "h": 290,
+   "ax": 184.7,
+   "ay": 164.6
+  },
+  "sprites/feed_mill": {
+   "file": "sprites/feed_mill.webp",
+   "w": 438,
+   "h": 385,
+   "ax": 188.5,
+   "ay": 266.7
+  },
+  "sprites/dairy": {
+   "file": "sprites/dairy.webp",
+   "w": 529,
+   "h": 420,
+   "ax": 196.9,
+   "ay": 292.8
+  },
+  "sprites/truck": {
+   "file": "sprites/truck.webp",
+   "w": 405,
+   "h": 290,
+   "ax": 166.6,
+   "ay": 186.5
+  },
+  "sprites/order_board": {
+   "file": "sprites/order_board.webp",
+   "w": 392,
+   "h": 310,
+   "ax": 119.8,
+   "ay": 251.7
+  },
+  "sprites/shop": {
+   "file": "sprites/shop.webp",
+   "w": 497,
+   "h": 387,
+   "ax": 181.6,
+   "ay": 279.7
+  },
+  "sprites/paper_box": {
+   "file": "sprites/paper_box.webp",
+   "w": 184,
+   "h": 149,
+   "ax": 44.5,
+   "ay": 139.4
+  },
+  "sprites/popcorn": {
+   "file": "sprites/popcorn.webp",
+   "w": 377,
+   "h": 284,
+   "ax": 192.1,
+   "ay": 163.9
+  },
+  "sprites/bbq": {
+   "file": "sprites/bbq.webp",
+   "w": 420,
+   "h": 362,
+   "ax": 198.7,
+   "ay": 237.4
+  },
+  "sprites/pie_oven": {
+   "file": "sprites/pie_oven.webp",
+   "w": 409,
+   "h": 346,
+   "ax": 194.6,
+   "ay": 215.1
+  },
+  "sprites/loom": {
+   "file": "sprites/loom.webp",
+   "w": 448,
+   "h": 352,
+   "ax": 202.1,
+   "ay": 225.2
+  },
+  "sprites/sewing": {
+   "file": "sprites/sewing.webp",
+   "w": 458,
+   "h": 300,
+   "ax": 202.1,
+   "ay": 172.8
+  },
+  "sprites/cake_shop": {
+   "file": "sprites/cake_shop.webp",
+   "w": 445,
+   "h": 343,
+   "ax": 202,
+   "ay": 216.1
+  },
+  "sprites/smelter": {
+   "file": "sprites/smelter.webp",
+   "w": 517,
+   "h": 495,
+   "ax": 222,
+   "ay": 351.1
+  },
+  "sprites/mine": {
+   "file": "sprites/mine.webp",
+   "w": 820,
+   "h": 608,
+   "ax": 299.4,
+   "ay": 414.5
+  },
+  "sprites/dog_house": {
+   "file": "sprites/dog_house.webp",
+   "w": 231,
+   "h": 196,
+   "ax": 93.8,
+   "ay": 127.8
+  },
+  "sprites/cat_house": {
+   "file": "sprites/cat_house.webp",
+   "w": 245,
+   "h": 208,
+   "ax": 102.4,
+   "ay": 143.3
+  },
+  "sprites/sugar_mill": {
+   "file": "sprites/sugar_mill.webp",
+   "w": 2376,
+   "h": 298,
+   "ax": 188.4,
+   "ay": 180.2,
+   "cw": 396,
+   "ch": 298,
+   "n": 6
+  },
+  "sprites/dock": {
+   "file": "sprites/dock.webp",
+   "w": 1256,
+   "h": 858,
+   "ax": 370.7,
+   "ay": 624.7
+  },
+  "sprites/boat": {
+   "file": "sprites/boat.webp",
+   "w": 493,
+   "h": 346,
+   "ax": 147.7,
+   "ay": 287.8
+  },
+  "sprites/coop_back": {
+   "file": "sprites/coop_back.webp",
+   "w": 560,
+   "h": 413,
+   "ax": 339.9,
+   "ay": 195.3
+  },
+  "sprites/coop_front": {
+   "file": "sprites/coop_front.webp",
+   "w": 495,
+   "h": 209,
+   "ax": 345.9,
+   "ay": -14.7
+  },
+  "sprites/cow_pasture_back": {
+   "file": "sprites/cow_pasture_back.webp",
+   "w": 750,
+   "h": 508,
+   "ax": 346.1,
+   "ay": 286.8
+  },
+  "sprites/cow_pasture_front": {
+   "file": "sprites/cow_pasture_front.webp",
+   "w": 705,
+   "h": 323,
+   "ax": 352.1,
+   "ay": 94.8
+  },
+  "sprites/pig_pen_back": {
+   "file": "sprites/pig_pen_back.webp",
+   "w": 688,
+   "h": 491,
+   "ax": 318.9,
+   "ay": 286.4
+  },
+  "sprites/pig_pen_front": {
+   "file": "sprites/pig_pen_front.webp",
+   "w": 650,
+   "h": 298,
+   "ax": 324.9,
+   "ay": 87.4
+  },
+  "sprites/sheep_pasture_back": {
+   "file": "sprites/sheep_pasture_back.webp",
+   "w": 746,
+   "h": 505,
+   "ax": 346.1,
+   "ay": 283.4
+  },
+  "sprites/sheep_pasture_front": {
+   "file": "sprites/sheep_pasture_front.webp",
+   "w": 705,
+   "h": 320,
+   "ax": 352.1,
+   "ay": 91.4
+  },
+  "sprites/lamb_pasture_back": {
+   "file": "sprites/lamb_pasture_back.webp",
+   "w": 583,
+   "h": 401,
+   "ax": 271.2,
+   "ay": 227.2
+  },
+  "sprites/lamb_pasture_front": {
+   "file": "sprites/lamb_pasture_front.webp",
+   "w": 556,
+   "h": 252,
+   "ax": 278.2,
+   "ay": 72.2
+  },
+  "sprites/feed_box": {
+   "file": "sprites/feed_box.webp",
+   "w": 70,
+   "h": 56,
+   "ax": 29.6,
+   "ay": 35.4
+  },
+  "sprites/feed_box_full": {
+   "file": "sprites/feed_box_full.webp",
+   "w": 70,
+   "h": 56,
+   "ax": 29.6,
+   "ay": 35.4
+  },
+  "sprites/tree_1": {
+   "file": "sprites/tree_1.webp",
+   "w": 271,
+   "h": 242,
+   "ax": 65,
+   "ay": 211.8
+  },
+  "sprites/tree_2": {
+   "file": "sprites/tree_2.webp",
+   "w": 295,
+   "h": 223,
+   "ax": 88.3,
+   "ay": 204.3
+  },
+  "sprites/tree_3": {
+   "file": "sprites/tree_3.webp",
+   "w": 271,
+   "h": 238,
+   "ax": 70.2,
+   "ay": 202.4
+  },
+  "sprites/apple_tree": {
+   "file": "sprites/apple_tree.webp",
+   "w": 292,
+   "h": 219,
+   "ax": 87.7,
+   "ay": 199.9
+  },
+  "sprites/apple_tree_empty": {
+   "file": "sprites/apple_tree_empty.webp",
+   "w": 269,
+   "h": 227,
+   "ax": 74.6,
+   "ay": 195.6
+  },
+  "sprites/cherry_tree": {
+   "file": "sprites/cherry_tree.webp",
+   "w": 274,
+   "h": 216,
+   "ax": 79.6,
+   "ay": 192.3
+  },
+  "sprites/cherry_tree_empty": {
+   "file": "sprites/cherry_tree_empty.webp",
+   "w": 276,
+   "h": 219,
+   "ax": 87.8,
+   "ay": 199.5
+  },
+  "sprites/berry_bush": {
+   "file": "sprites/berry_bush.webp",
+   "w": 162,
+   "h": 132,
+   "ax": 71.5,
+   "ay": 86.7
+  },
+  "sprites/berry_bush_empty": {
+   "file": "sprites/berry_bush_empty.webp",
+   "w": 194,
+   "h": 133,
+   "ax": 64.5,
+   "ay": 105.6
+  },
+  "sprites/flowers_1": {
+   "file": "sprites/flowers_1.webp",
+   "w": 66,
+   "h": 54,
+   "ax": 31.4,
+   "ay": 39.8
+  },
+  "sprites/flowers_2": {
+   "file": "sprites/flowers_2.webp",
+   "w": 62,
+   "h": 48,
+   "ax": 31.3,
+   "ay": 33.4
+  },
+  "sprites/plot_empty": {
+   "file": "sprites/plot_empty.webp",
+   "w": 254,
+   "h": 177,
+   "ax": 126.7,
+   "ay": 93.4
+  },
+  "sprites/plot_wheat_1": {
+   "file": "sprites/plot_wheat_1.webp",
+   "w": 254,
+   "h": 177,
+   "ax": 126.7,
+   "ay": 93.4
+  },
+  "sprites/plot_wheat_2": {
+   "file": "sprites/plot_wheat_2.webp",
+   "w": 254,
+   "h": 186,
+   "ax": 126.7,
+   "ay": 102.6
+  },
+  "sprites/plot_wheat_3": {
+   "file": "sprites/plot_wheat_3.webp",
+   "w": 290,
+   "h": 202,
+   "ax": 126.7,
+   "ay": 118.9
+  },
+  "sprites/plot_corn_1": {
+   "file": "sprites/plot_corn_1.webp",
+   "w": 254,
+   "h": 177,
+   "ax": 126.7,
+   "ay": 93.3
+  },
+  "sprites/plot_corn_2": {
+   "file": "sprites/plot_corn_2.webp",
+   "w": 273,
+   "h": 210,
+   "ax": 126.7,
+   "ay": 126.6
+  },
+  "sprites/plot_corn_3": {
+   "file": "sprites/plot_corn_3.webp",
+   "w": 315,
+   "h": 256,
+   "ax": 127.4,
+   "ay": 172.8
+  },
+  "sprites/plot_soy_1": {
+   "file": "sprites/plot_soy_1.webp",
+   "w": 254,
+   "h": 176,
+   "ax": 126.7,
+   "ay": 93.1
+  },
+  "sprites/plot_soy_2": {
+   "file": "sprites/plot_soy_2.webp",
+   "w": 254,
+   "h": 177,
+   "ax": 126.7,
+   "ay": 93.5
+  },
+  "sprites/plot_soy_3": {
+   "file": "sprites/plot_soy_3.webp",
+   "w": 267,
+   "h": 198,
+   "ax": 126.7,
+   "ay": 114.4
+  },
+  "sprites/plot_cane_1": {
+   "file": "sprites/plot_cane_1.webp",
+   "w": 254,
+   "h": 177,
+   "ax": 126.7,
+   "ay": 93.8
+  },
+  "sprites/plot_cane_2": {
+   "file": "sprites/plot_cane_2.webp",
+   "w": 274,
+   "h": 201,
+   "ax": 127.1,
+   "ay": 117.8
+  },
+  "sprites/plot_cane_3": {
+   "file": "sprites/plot_cane_3.webp",
+   "w": 355,
+   "h": 253,
+   "ax": 135.9,
+   "ay": 170.1
+  },
+  "sprites/plot_carrot_1": {
+   "file": "sprites/plot_carrot_1.webp",
+   "w": 254,
+   "h": 176,
+   "ax": 126.7,
+   "ay": 93
+  },
+  "sprites/plot_carrot_2": {
+   "file": "sprites/plot_carrot_2.webp",
+   "w": 254,
+   "h": 177,
+   "ax": 126.7,
+   "ay": 93.4
+  },
+  "sprites/plot_carrot_3": {
+   "file": "sprites/plot_carrot_3.webp",
+   "w": 259,
+   "h": 189,
+   "ax": 126.7,
+   "ay": 105.4
+  },
+  "sprites/plot_indigo_1": {
+   "file": "sprites/plot_indigo_1.webp",
+   "w": 254,
+   "h": 176,
+   "ax": 126.7,
+   "ay": 93.1
+  },
+  "sprites/plot_indigo_2": {
+   "file": "sprites/plot_indigo_2.webp",
+   "w": 254,
+   "h": 178,
+   "ax": 126.7,
+   "ay": 94.6
+  },
+  "sprites/plot_indigo_3": {
+   "file": "sprites/plot_indigo_3.webp",
+   "w": 286,
+   "h": 214,
+   "ax": 126.7,
+   "ay": 130.7
+  },
+  "sprites/plot_pumpkin_1": {
+   "file": "sprites/plot_pumpkin_1.webp",
+   "w": 254,
+   "h": 177,
+   "ax": 126.7,
+   "ay": 93.8
+  },
+  "sprites/plot_pumpkin_2": {
+   "file": "sprites/plot_pumpkin_2.webp",
+   "w": 254,
+   "h": 177,
+   "ax": 126.7,
+   "ay": 93.2
+  },
+  "sprites/plot_pumpkin_3": {
+   "file": "sprites/plot_pumpkin_3.webp",
+   "w": 276,
+   "h": 201,
+   "ax": 126.7,
+   "ay": 117.4
+  },
+  "sprites/plot_cotton_1": {
+   "file": "sprites/plot_cotton_1.webp",
+   "w": 254,
+   "h": 177,
+   "ax": 126.7,
+   "ay": 93.2
+  },
+  "sprites/plot_cotton_2": {
+   "file": "sprites/plot_cotton_2.webp",
+   "w": 256,
+   "h": 177,
+   "ax": 126.7,
+   "ay": 94.1
+  },
+  "sprites/plot_cotton_3": {
+   "file": "sprites/plot_cotton_3.webp",
+   "w": 299,
+   "h": 216,
+   "ax": 126.7,
+   "ay": 133
+  },
+  "sprites/plot_chili_1": {
+   "file": "sprites/plot_chili_1.webp",
+   "w": 254,
+   "h": 177,
+   "ax": 126.7,
+   "ay": 93.4
+  },
+  "sprites/plot_chili_2": {
+   "file": "sprites/plot_chili_2.webp",
+   "w": 254,
+   "h": 178,
+   "ax": 126.7,
+   "ay": 94.2
+  },
+  "sprites/plot_chili_3": {
+   "file": "sprites/plot_chili_3.webp",
+   "w": 284,
+   "h": 209,
+   "ax": 126.7,
+   "ay": 125.2
+  },
+  "sprites/plot_bean_1": {
+   "file": "sprites/plot_bean_1.webp",
+   "w": 254,
+   "h": 177,
+   "ax": 126.7,
+   "ay": 93.3
+  },
+  "sprites/plot_bean_2": {
+   "file": "sprites/plot_bean_2.webp",
+   "w": 254,
+   "h": 176,
+   "ax": 126.7,
+   "ay": 93.1
+  },
+  "sprites/plot_bean_3": {
+   "file": "sprites/plot_bean_3.webp",
+   "w": 275,
+   "h": 205,
+   "ax": 126.7,
+   "ay": 121.5
+  },
+  "sprites/animal_chicken": {
+   "file": "sprites/animal_chicken.webp",
+   "w": 1540,
+   "h": 672,
+   "ax": 37.8,
+   "ay": 69.8,
+   "cw": 110,
+   "ch": 84,
+   "n": 112,
+   "acts": {
+    "walk": [
+     0,
+     6
+    ],
+    "eat": [
+     6,
+     8
+    ]
+   }
+  },
+  "sprites/animal_cow": {
+   "file": "sprites/animal_cow.webp",
+   "w": 1385,
+   "h": 1600,
+   "ax": 105.7,
+   "ay": 146.7,
+   "cw": 277,
+   "ch": 200,
+   "n": 40,
+   "acts": {
+    "walk": [
+     0,
+     1
+    ],
+    "eat": [
+     1,
+     4
+    ]
+   }
+  },
+  "sprites/animal_pig": {
+   "file": "sprites/animal_pig.webp",
+   "w": 845,
+   "h": 976,
+   "ax": 67.9,
+   "ay": 85.9,
+   "cw": 169,
+   "ch": 122,
+   "n": 40,
+   "acts": {
+    "walk": [
+     0,
+     1
+    ],
+    "eat": [
+     1,
+     4
+    ]
+   }
+  },
+  "sprites/animal_sheep": {
+   "file": "sprites/animal_sheep.webp",
+   "w": 865,
+   "h": 1008,
+   "ax": 64.6,
+   "ay": 93.5,
+   "cw": 173,
+   "ch": 126,
+   "n": 40,
+   "acts": {
+    "walk": [
+     0,
+     1
+    ],
+    "eat": [
+     1,
+     4
+    ]
+   }
+  },
+  "sprites/animal_lamb": {
+   "file": "sprites/animal_lamb.webp",
+   "w": 605,
+   "h": 704,
+   "ax": 45.5,
+   "ay": 65,
+   "cw": 121,
+   "ch": 88,
+   "n": 40,
+   "acts": {
+    "walk": [
+     0,
+     1
+    ],
+    "eat": [
+     1,
+     4
+    ]
+   }
+  },
+  "sprites/animal_dog": {
+   "file": "sprites/animal_dog.webp",
+   "w": 1988,
+   "h": 824,
+   "ax": 54.2,
+   "ay": 77,
+   "cw": 142,
+   "ch": 103,
+   "n": 112,
+   "acts": {
+    "walk": [
+     0,
+     6
+    ],
+    "eat": [
+     6,
+     8
+    ]
+   }
+  },
+  "sprites/animal_cat": {
+   "file": "sprites/animal_cat.webp",
+   "w": 1526,
+   "h": 680,
+   "ax": 36.3,
+   "ay": 68,
+   "cw": 109,
+   "ch": 85,
+   "n": 112,
+   "acts": {
+    "walk": [
+     0,
+     6
+    ],
+    "eat": [
+     6,
+     8
+    ]
+   }
+  },
+  "icons/wheat": {
+   "file": "icons/wheat.webp",
+   "w": 256,
+   "h": 256
+  },
+  "icons/corn": {
+   "file": "icons/corn.webp",
+   "w": 256,
+   "h": 256
+  },
+  "icons/soy": {
+   "file": "icons/soy.webp",
+   "w": 256,
+   "h": 256
+  },
+  "icons/cane": {
+   "file": "icons/cane.webp",
+   "w": 256,
+   "h": 256
+  },
+  "icons/egg": {
+   "file": "icons/egg.webp",
+   "w": 256,
+   "h": 256
+  },
+  "icons/milk": {
+   "file": "icons/milk.webp",
+   "w": 256,
+   "h": 256
+  },
+  "icons/bread": {
+   "file": "icons/bread.webp",
+   "w": 256,
+   "h": 256
+  },
+  "icons/cornbread": {
+   "file": "icons/cornbread.webp",
+   "w": 256,
+   "h": 256
+  },
+  "icons/cream": {
+   "file": "icons/cream.webp",
+   "w": 256,
+   "h": 256
+  },
+  "icons/sugar": {
+   "file": "icons/sugar.webp",
+   "w": 256,
+   "h": 256
+  },
+  "icons/cfeed": {
+   "file": "icons/cfeed.webp",
+   "w": 256,
+   "h": 256
+  },
+  "icons/kfeed": {
+   "file": "icons/kfeed.webp",
+   "w": 256,
+   "h": 256
+  },
+  "icons/bolt": {
+   "file": "icons/bolt.webp",
+   "w": 256,
+   "h": 256
+  },
+  "icons/plank": {
+   "file": "icons/plank.webp",
+   "w": 256,
+   "h": 256
+  },
+  "icons/tape": {
+   "file": "icons/tape.webp",
+   "w": 256,
+   "h": 256
+  },
+  "icons/nail": {
+   "file": "icons/nail.webp",
+   "w": 256,
+   "h": 256
+  },
+  "icons/screw": {
+   "file": "icons/screw.webp",
+   "w": 256,
+   "h": 256
+  },
+  "icons/panel": {
+   "file": "icons/panel.webp",
+   "w": 256,
+   "h": 256
+  },
+  "icons/popcorn": {
+   "file": "icons/popcorn.webp",
+   "w": 256,
+   "h": 256
+  },
+  "icons/bpopcorn": {
+   "file": "icons/bpopcorn.webp",
+   "w": 256,
+   "h": 256
+  },
+  "icons/cpopcorn": {
+   "file": "icons/cpopcorn.webp",
+   "w": 256,
+   "h": 256
+  },
+  "icons/pancake": {
+   "file": "icons/pancake.webp",
+   "w": 256,
+   "h": 256
+  },
+  "icons/baconeggs": {
+   "file": "icons/baconeggs.webp",
+   "w": 256,
+   "h": 256
+  },
+  "icons/burger": {
+   "file": "icons/burger.webp",
+   "w": 256,
+   "h": 256
+  },
+  "icons/skewer": {
+   "file": "icons/skewer.webp",
+   "w": 256,
+   "h": 256
+  },
+  "icons/carrotpie": {
+   "file": "icons/carrotpie.webp",
+   "w": 256,
+   "h": 256
+  },
+  "icons/pumpkinpie": {
+   "file": "icons/pumpkinpie.webp",
+   "w": 256,
+   "h": 256
+  },
+  "icons/baconpie": {
+   "file": "icons/baconpie.webp",
+   "w": 256,
+   "h": 256
+  },
+  "icons/sweater": {
+   "file": "icons/sweater.webp",
+   "w": 256,
+   "h": 256
+  },
+  "icons/cfabric": {
+   "file": "icons/cfabric.webp",
+   "w": 256,
+   "h": 256
+  },
+  "icons/bsweater": {
+   "file": "icons/bsweater.webp",
+   "w": 256,
+   "h": 256
+  },
+  "icons/hat": {
+   "file": "icons/hat.webp",
+   "w": 256,
+   "h": 256
+  },
+  "icons/shirt": {
+   "file": "icons/shirt.webp",
+   "w": 256,
+   "h": 256
+  },
+  "icons/chaps": {
+   "file": "icons/chaps.webp",
+   "w": 256,
+   "h": 256
+  },
+  "icons/dress": {
+   "file": "icons/dress.webp",
+   "w": 256,
+   "h": 256
+  },
+  "icons/carrotcake": {
+   "file": "icons/carrotcake.webp",
+   "w": 256,
+   "h": 256
+  },
+  "icons/creamcake": {
+   "file": "icons/creamcake.webp",
+   "w": 256,
+   "h": 256
+  },
+  "icons/berrycake": {
+   "file": "icons/berrycake.webp",
+   "w": 256,
+   "h": 256
+  },
+  "icons/cheesecake": {
+   "file": "icons/cheesecake.webp",
+   "w": 256,
+   "h": 256
+  },
+  "icons/sbar": {
+   "file": "icons/sbar.webp",
+   "w": 256,
+   "h": 256
+  },
+  "icons/gbar": {
+   "file": "icons/gbar.webp",
+   "w": 256,
+   "h": 256
+  },
+  "icons/pbar": {
+   "file": "icons/pbar.webp",
+   "w": 256,
+   "h": 256
+  },
+  "icons/sore": {
+   "file": "icons/sore.webp",
+   "w": 256,
+   "h": 256
+  },
+  "icons/gore": {
+   "file": "icons/gore.webp",
+   "w": 256,
+   "h": 256
+  },
+  "icons/pore": {
+   "file": "icons/pore.webp",
+   "w": 256,
+   "h": 256
+  },
+  "icons/butter": {
+   "file": "icons/butter.webp",
+   "w": 256,
+   "h": 256
+  },
+  "icons/cheese": {
+   "file": "icons/cheese.webp",
+   "w": 256,
+   "h": 256
+  },
+  "icons/wsugar": {
+   "file": "icons/wsugar.webp",
+   "w": 256,
+   "h": 256
+  },
+  "icons/syrup": {
+   "file": "icons/syrup.webp",
+   "w": 256,
+   "h": 256
+  },
+  "icons/cookie": {
+   "file": "icons/cookie.webp",
+   "w": 256,
+   "h": 256
+  },
+  "icons/muffin": {
+   "file": "icons/muffin.webp",
+   "w": 256,
+   "h": 256
+  },
+  "icons/pfeed": {
+   "file": "icons/pfeed.webp",
+   "w": 256,
+   "h": 256
+  },
+  "icons/sfeed": {
+   "file": "icons/sfeed.webp",
+   "w": 256,
+   "h": 256
+  },
+  "icons/lfeed": {
+   "file": "icons/lfeed.webp",
+   "w": 256,
+   "h": 256
+  },
+  "icons/bacon": {
+   "file": "icons/bacon.webp",
+   "w": 256,
+   "h": 256
+  },
+  "icons/wool": {
+   "file": "icons/wool.webp",
+   "w": 256,
+   "h": 256
+  },
+  "icons/lambchop": {
+   "file": "icons/lambchop.webp",
+   "w": 256,
+   "h": 256
+  },
+  "icons/carrot": {
+   "file": "icons/carrot.webp",
+   "w": 256,
+   "h": 256
+  },
+  "icons/indigo": {
+   "file": "icons/indigo.webp",
+   "w": 256,
+   "h": 256
+  },
+  "icons/pumpkin": {
+   "file": "icons/pumpkin.webp",
+   "w": 256,
+   "h": 256
+  },
+  "icons/cotton": {
+   "file": "icons/cotton.webp",
+   "w": 256,
+   "h": 256
+  },
+  "icons/chili": {
+   "file": "icons/chili.webp",
+   "w": 256,
+   "h": 256
+  },
+  "icons/bean": {
+   "file": "icons/bean.webp",
+   "w": 256,
+   "h": 256
+  },
+  "icons/apple": {
+   "file": "icons/apple.webp",
+   "w": 256,
+   "h": 256
+  },
+  "icons/raspberry": {
+   "file": "icons/raspberry.webp",
+   "w": 256,
+   "h": 256
+  },
+  "icons/cherry": {
+   "file": "icons/cherry.webp",
+   "w": 256,
+   "h": 256
+  },
+  "icons/saw": {
+   "file": "icons/saw.webp",
+   "w": 256,
+   "h": 256
+  },
+  "icons/axe": {
+   "file": "icons/axe.webp",
+   "w": 256,
+   "h": 256
+  },
+  "icons/dynamite": {
+   "file": "icons/dynamite.webp",
+   "w": 256,
+   "h": 256
+  },
+  "icons/tnt": {
+   "file": "icons/tnt.webp",
+   "w": 256,
+   "h": 256
+  },
+  "icons/permit": {
+   "file": "icons/permit.webp",
+   "w": 256,
+   "h": 256
+  },
+  "sprites/obs_bush": {
+   "file": "sprites/obs_bush.webp",
+   "w": 175,
+   "h": 149,
+   "ax": 74.2,
+   "ay": 97.1
+  },
+  "sprites/obs_pine": {
+   "file": "sprites/obs_pine.webp",
+   "w": 251,
+   "h": 230,
+   "ax": 81.7,
+   "ay": 186.4
+  },
+  "sprites/obs_rock": {
+   "file": "sprites/obs_rock.webp",
+   "w": 185,
+   "h": 142,
+   "ax": 85,
+   "ay": 90.6
+  },
+  "sprites/obs_rocks": {
+   "file": "sprites/obs_rocks.webp",
+   "w": 259,
+   "h": 180,
+   "ax": 114.9,
+   "ay": 105.6
+  },
+  "sprites/obs_pond": {
+   "file": "sprites/obs_pond.webp",
+   "w": 329,
+   "h": 238,
+   "ax": 142,
+   "ay": 144.9
+  },
+  "sprites/trough": {
+   "file": "sprites/trough.webp",
+   "w": 105,
+   "h": 80,
+   "ax": 44.9,
+   "ay": 49.6
+  },
+  "sprites/trough_full": {
+   "file": "sprites/trough_full.webp",
+   "w": 105,
+   "h": 80,
+   "ax": 44.9,
+   "ay": 49.6
+  },
+  "icons/shovel": {
+   "file": "icons/shovel.webp",
+   "w": 256,
+   "h": 256
+  }
+ }
+}
